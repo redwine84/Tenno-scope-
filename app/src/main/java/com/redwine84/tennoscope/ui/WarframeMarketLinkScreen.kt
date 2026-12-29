@@ -18,7 +18,11 @@ import com.redwine84.tennoscope.data.WarframeMarketClient
 import kotlinx.coroutines.launch
 
 @Composable
-fun WarframeMarketLinkScreen(dao: ProfileImportDao, client: WarframeMarketClient = remember { WarframeMarketClient() }, modifier: Modifier = Modifier) {
+fun WarframeMarketLinkScreen(
+    dao: ProfileImportDao,
+    client: WarframeMarketClient = remember { WarframeMarketClient() },
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stored by dao.marketSettings().collectAsState(initial = null)
@@ -29,21 +33,55 @@ fun WarframeMarketLinkScreen(dao: ProfileImportDao, client: WarframeMarketClient
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var source by remember { mutableStateOf("user") }
-    fun refresh(request: suspend () -> List<MarketOrder>) {\n        scope.launch {\n            loading = true; error = null\n            runCatching { request() }.onSuccess { orders = it }.onFailure { error = it.message ?: "Market request failed." }\n            loading = false\n        }\n    }\n    LaunchedEffect(stored) {
-        if (!initialized && stored != null) { slug = stored!!.slug; platform = stored!!.platform; initialized = true }
+
+    fun refresh(request: suspend () -> List<MarketOrder>) {
+        scope.launch {
+            loading = true
+            error = null
+            runCatching { request() }
+                .onSuccess { orders = it }
+                .onFailure { error = it.message ?: "Market request failed." }
+            loading = false
+        }
     }
+
+    LaunchedEffect(stored) {
+        if (!initialized && stored != null) {
+            slug = stored!!.slug
+            platform = stored!!.platform
+            initialized = true
+        }
+    }
+
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("WARFRAME MARKET • READ ONLY", style = MaterialTheme.typography.titleLarge)
         Text("Public v2 endpoints. No OAuth, account credentials, game-chat access, or background refresh.")
-        OutlinedTextField(slug, { slug = it; error = null }, modifier = Modifier.fillMaxWidth(), label = { Text("Warframe Market user or item slug") }, singleLine = true)
+        OutlinedTextField(
+            value = slug,
+            onValueChange = { slug = it; error = null },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Warframe Market user or item slug") },
+            singleLine = true
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("pc", "ps4", "xbox", "switch").forEach { value -> FilterChip(selected = platform == value, onClick = { platform = value }, label = { Text(value.uppercase()) }) }
+            listOf("pc", "ps4", "xbox", "switch").forEach { value ->
+                FilterChip(selected = platform == value, onClick = { platform = value }, label = { Text(value.uppercase()) })
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !loading && slug.isNotBlank(), onClick = { source = "user"; refresh { client.getUserOrders(slug, platform) } }) { Text("Refresh user orders") }
-            OutlinedButton(enabled = !loading && slug.isNotBlank(), onClick = { source = "item"; refresh { client.getItemOrders(slug, platform) } }) { Text("Refresh item orders") }
+            Button(enabled = !loading && slug.isNotBlank(), onClick = {
+                source = "user"
+                refresh { client.getUserOrders(slug, platform) }
+            }) { Text("Refresh user orders") }
+            OutlinedButton(enabled = !loading && slug.isNotBlank(), onClick = {
+                source = "item"
+                refresh { client.getItemOrders(slug, platform) }
+            }) { Text("Refresh item orders") }
         }
-        OutlinedButton(onClick = { scope.launch { dao.saveMarketSettings(MarketLinkSettingsEntity(slug = slug.trim(), platform = platform)) } }, enabled = slug.isNotBlank()) { Text("Save slug & platform") }
+        OutlinedButton(
+            onClick = { scope.launch { dao.saveMarketSettings(MarketLinkSettingsEntity(slug = slug.trim(), platform = platform)) } },
+            enabled = slug.isNotBlank()
+        ) { Text("Save slug & platform") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text("${orders.size} orders • ${source.uppercase()}")
@@ -53,16 +91,19 @@ fun WarframeMarketLinkScreen(dao: ProfileImportDao, client: WarframeMarketClient
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${order.itemName.ifBlank { order.itemSlug }} • ${order.orderType.uppercase()}", style = MaterialTheme.typography.titleSmall)
                         Text("${order.platinum}p • Qty ${order.quantity} • ${order.seller} • ${order.status}")
-                        OutlinedButton(onClick = { context.copyText("/w ${order.seller} Hi! I want to ${if (order.orderType.equals("sell", true)) "buy" else "sell"} ${order.itemName.ifBlank { order.itemSlug }} for ${order.platinum} platinum.") }) { Text("Copy /w whisper") }
+                        OutlinedButton(onClick = {
+                            context.copyText(
+                                "/w ${order.seller} Hi! I want to ${if (order.orderType.equals("sell", true)) "buy" else "sell"} ${order.itemName.ifBlank { order.itemSlug }} for ${order.platinum} platinum."
+                            )
+                        }) { Text("Copy /w whisper") }
                     }
                 }
             }
         }
     }
-    funUnused()
 }
 
-private fun funUnused() = Unit
 private fun Context.copyText(value: String) {
-    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Warframe Market whisper", value))
+    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .setPrimaryClip(ClipData.newPlainText("Warframe Market whisper", value))
 }
