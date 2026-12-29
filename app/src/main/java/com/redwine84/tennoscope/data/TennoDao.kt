@@ -1,6 +1,7 @@
 package com.redwine84.tennoscope.data
 
 import androidx.room.*
+import androidx.room.Room
 
 @Dao
 interface TennoDao {
