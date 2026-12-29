@@ -4,6 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.redwine84.tennoscope.scan.ScreenCaptureService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -25,6 +30,14 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val service = Intent(this, ScreenCaptureService::class.java)
+                    .putExtra("resultCode", result.resultCode)
+                    .putExtra("data", result.data)
+                ContextCompat.startForegroundService(this, service)
+            }
+        }
         val dao = TennoDatabase.get(this).dao()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -41,7 +54,7 @@ class MainActivity : ComponentActivity() {
                         Text("Prime inventory • relic intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Inventory", "Relics", "Camera", "Farm").forEach { label -> FilterChip(selected = tab == label, onClick = { tab = label }, label = { Text(label) }) }
+                            listOf("Inventory", "Relics", "Screen", "Camera", "Farm").forEach { label -> FilterChip(selected = tab == label, onClick = { tab = label }, label = { Text(label) }) }
                         }
                         Spacer(Modifier.height(16.dp))
                         when (tab) {
@@ -52,6 +65,11 @@ class MainActivity : ComponentActivity() {
                                 LazyColumn { items(owned) { part -> ListItem(headlineContent = { Text(part.name) }, supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${part.ducats}") }) } }
                             }
                             "Relics" -> Text("Relic catalogue sync and refinement valuation are available through the data layer. Use Camera mode for console and PC monitor scans, or MediaProjection for on-device capture.")
+                            "Screen" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("ON-DEVICE SCREEN SCAN", style = MaterialTheme.typography.titleMedium)
+                                Text("Android will ask for explicit screen-capture consent. This is the MediaProjection input mode, separate from the rear-camera monitor scanner.")
+                                Button(onClick = { val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager; projectionLauncher.launch(manager.createScreenCaptureIntent()) }) { Text("Start screen capture") }
+                            }
                             "Camera" -> CameraScannerScreen(
                                 dictionary = (owned.map { it.name } + listOf("Ash Prime Neuroptics", "Volt Prime Systems", "Forma Blueprint", "Orokin Cell")).distinct(),
                                 onMatches = { matches -> scope.launch {
