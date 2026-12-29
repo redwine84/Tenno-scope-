@@ -2,6 +2,8 @@ package com.redwine84.tennoscope.data
 
 import androidx.room.*
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Dao
 interface TennoDao {
@@ -19,13 +21,31 @@ interface TennoDao {
     @Query("SELECT * FROM autoscan_history ORDER BY createdAt DESC LIMIT 100") fun history(): kotlinx.coroutines.flow.Flow<List<AutoScanEntity>>
 }
 
-@Database(entities = [OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class, MarketPriceEntity::class, AutoScanEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [
+        OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class,
+        MarketPriceEntity::class, AutoScanEntity::class,
+        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
+    abstract fun profileImportDao(): ProfileImportDao
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS imported_profile_summaries (profileHash TEXT NOT NULL PRIMARY KEY, playerName TEXT NOT NULL, masteryRank INTEGER NOT NULL, masteryXp INTEGER NOT NULL, equipmentCount INTEGER NOT NULL, importedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS owned_equipment (profileHash TEXT NOT NULL, uniqueName TEXT NOT NULL, displayName TEXT NOT NULL, itemType TEXT NOT NULL, rank INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(profileHash, uniqueName))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_owned_equipment_uniqueName ON owned_equipment(uniqueName)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS market_link_settings (id INTEGER NOT NULL PRIMARY KEY, slug TEXT NOT NULL, platform TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+            }
+        }
         @Volatile private var INSTANCE: TennoDatabase? = null
         fun get(context: android.content.Context): TennoDatabase = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db").build().also { INSTANCE = it }
+            INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db")
+                .addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
         }
     }
 }
