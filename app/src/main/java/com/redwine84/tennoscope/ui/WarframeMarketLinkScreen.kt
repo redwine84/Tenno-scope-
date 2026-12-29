@@ -29,7 +29,7 @@ fun WarframeMarketLinkScreen(dao: ProfileImportDao, client: WarframeMarketClient
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var source by remember { mutableStateOf("user") }
-    LaunchedEffect(stored) {
+    fun refresh(request: suspend () -> List<MarketOrder>) {\n        scope.launch {\n            loading = true; error = null\n            runCatching { request() }.onSuccess { orders = it }.onFailure { error = it.message ?: "Market request failed." }\n            loading = false\n        }\n    }\n    LaunchedEffect(stored) {
         if (!initialized && stored != null) { slug = stored!!.slug; platform = stored!!.platform; initialized = true }
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
