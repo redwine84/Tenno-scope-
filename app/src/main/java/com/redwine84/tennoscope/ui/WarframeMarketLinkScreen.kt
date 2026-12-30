@@ -16,6 +16,7 @@ import com.redwine84.tennoscope.data.MarketOrder
 import com.redwine84.tennoscope.data.ProfileImportDao
 import com.redwine84.tennoscope.data.WarframeMarketClient
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun WarframeMarketLinkScreen(
@@ -48,7 +49,7 @@ fun WarframeMarketLinkScreen(
     val displayOrders = orders.filter {
         it.orderId.isNotBlank() && !it.orderId.equals("null", true) &&
             it.seller.isNotBlank() && !it.seller.equals("null", true)
-    }.distinctBy { it.orderId.trim().lowercase() }
+    }.distinctBy { it.orderId.trim().lowercase(Locale.ROOT) }
 
     LaunchedEffect(stored) {
         if (!initialized && stored != null) {
@@ -91,12 +92,14 @@ fun WarframeMarketLinkScreen(
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text("${displayOrders.size} orders • ${source.uppercase()}")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(displayOrders, key = { it.orderId.trim().lowercase() }) { order ->
+            items(displayOrders, key = { it.orderId.trim().lowercase(Locale.ROOT) }) { order ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${order.itemName.ifBlank { order.itemSlug }} • ${order.orderType.uppercase()}", style = MaterialTheme.typography.titleSmall)
                         Text("${order.platinum}p • Qty ${order.quantity} • ${order.seller} • ${order.status}")
-                        OutlinedButton(onClick = {
+                        OutlinedButton(
+                            enabled = order.seller.isNotBlank() && !order.seller.equals("null", true),
+                            onClick = {
                             context.copyText(
                                 "/w ${order.seller} Hi! I want to ${if (order.orderType.equals("sell", true)) "buy" else "sell"} ${order.itemName.ifBlank { order.itemSlug }} for ${order.platinum} platinum."
                             )
