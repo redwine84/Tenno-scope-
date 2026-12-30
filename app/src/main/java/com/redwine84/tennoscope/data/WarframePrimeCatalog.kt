@@ -178,8 +178,8 @@ data class WarframePrimeCatalog(
                 val o = relicRows.optJSONObject(i) ?: return@mapNotNull null
                 val rewards = o.optJSONArray("rewards") ?: JSONArray()
                 RelicRow(o.optString("id"), o.optString("name"), o.optBoolean("vaulted"),
-                    (0 until rewards.length()).mapNotNull { j ->
-                        val r = rewards.optJSONObject(j) ?: return@mapNotNull null
+                    (0 until rewards.length()).mapNotNull rewardLoop@ { j ->
+                        val r = rewards.optJSONObject(j) ?: return@rewardLoop null
                         val name = r.optString("name")
                         if (name.isBlank()) null else RewardRow(r.optString("id"), name, r.optDouble("chance"),
                             r.optString("rarity"), r.optString("marketSlug").takeIf { it.isNotBlank() && !it.equals("null", true) })
@@ -208,9 +208,8 @@ data class WarframePrimeCatalog(
                 }.distinctBy { it.id }
                 val states = setParts.mapNotNull { it.vaulted }
                 val vaulted = when {
-                    states.isEmpty() -> null
-                    states.any { !it } -> false
-                    setParts.all { it.vaulted == true } -> true
+                    setParts.isNotEmpty() && setParts.all { it.vaulted == true } -> true
+                    setParts.isNotEmpty() && setParts.all { it.vaulted == false } -> false
                     else -> null
                 }
                 CatalogPrimeSet(rootRow.id, rootRow.name, rootRow.category, setParts, vaulted)
