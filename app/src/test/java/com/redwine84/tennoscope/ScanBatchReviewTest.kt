@@ -13,7 +13,7 @@ class ScanBatchReviewTest {
         ))
         assertTrue(rows[0].selected)
         assertFalse(rows[1].selected)
-        assertTrue(rows[1].duplicateFrame)
+        assertTrue(rows[1].duplicateMatch)
     }
 
     @Test fun confirmationsIncludeOnlyCheckedValidRowsAndCarryEdits() {
