@@ -1,6 +1,8 @@
 package com.redwine84.tennoscope
 import com.redwine84.tennoscope.domain.*
 import com.redwine84.tennoscope.data.WarframePrimeCatalog
+import com.redwine84.tennoscope.data.CatalogRelic
+import com.redwine84.tennoscope.data.CatalogReward
 import org.junit.Assert.*
 import org.junit.Test
 class ValueEngineTest {
@@ -20,6 +22,18 @@ class ValueEngineTest {
   assertEquals("Ash Prime", result.setName)
   assertEquals(listOf("part-b"), result.missing.map { it.itemId })
   assertEquals(30.0, result.setBonusProfit, 0.001)
+ }
+
+
+ @Test fun catalogRelicValueUsesDropTableChanceAndRefinement() {
+  val relic = CatalogRelic("r1", "Axi A1", "Axi", false, listOf(
+   CatalogReward("rare", "Rare Part", 2.0, "Rare", "rare_part"),
+   CatalogReward("common", "Common Part", 25.33, "Common", "common_part")
+  ))
+  val value = ValueEngine.expectedCatalogRelicValue(
+   relic, "radiant", mapOf("rare_part" to 100.0, "common_part" to 10.0)
+  )
+  assertEquals(11.667, value, 0.001)
  }
 
  @Test fun missingPartsAndProfitAreCalculated() {
