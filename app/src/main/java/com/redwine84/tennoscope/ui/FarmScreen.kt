@@ -12,9 +12,11 @@ import com.redwine84.tennoscope.data.MissingPrimePartRow
 import com.redwine84.tennoscope.data.OwnedRelicFarmMatch
 import com.redwine84.tennoscope.data.OwnedPartEntity
 import com.redwine84.tennoscope.data.RelicEntity
+import com.redwine84.tennoscope.data.MarketPriceEntity
 import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import com.redwine84.tennoscope.domain.FarmPlanner
 import com.redwine84.tennoscope.domain.OwnedRelicStack
+import com.redwine84.tennoscope.domain.ValueEngine
 
 @Composable
 fun FarmScreen(
@@ -22,6 +24,7 @@ fun FarmScreen(
     equipment: List<OwnedEquipmentEntity>,
     ownedParts: List<OwnedPartEntity>,
     ownedRelics: List<RelicEntity>,
+    marketPrices: List<MarketPriceEntity>,
     roomMissingParts: List<MissingPrimePartRow>,
     roomFarmMatches: List<OwnedRelicFarmMatch>,
     syncing: Boolean,
@@ -40,6 +43,7 @@ fun FarmScreen(
         }
     }
     val relicStacks = ownedRelics.map { OwnedRelicStack("${it.era} ${it.code}", it.count, it.refinement) }
+    val marketPlatinum = marketPrices.flatMap { listOf(normalize(it.itemName) to it.platinum, normalize(it.itemId) to it.platinum) }.toMap()
     val priorities = catalog?.let { FarmPlanner.rank(it.sets, counts, relicStacks, it.relics) }.orEmpty()
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -67,6 +71,14 @@ fun FarmScreen(
                                     style = MaterialTheme.typography.labelSmall)
                             }
                             Text("${priority.missingParts.size} missing • ${priority.obtainableMissingCount} targetable from owned relics • ${priority.ownedRelicCount} relics", style = MaterialTheme.typography.labelMedium)
+                            val set = catalog?.sets?.firstOrNull { it.name == priority.setName }
+                            val setValue = set?.let { ValueEngine.missingPrimeSet(it, counts, marketPlatinum) }
+                            val setPrice = marketPlatinum[normalize(priority.setName)] ?: 0.0
+                            if (setPrice > 0.0 && setValue != null) {
+                                Text("Market set ${"%.1f".format(setPrice)}p • owned parts ${"%.1f".format(setValue.ownedPartValue)}p • estimated margin ${"%.1f".format(setValue.setBonusProfit)}p", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text("Set Market price not cached yet. Refresh this Prime set on the Market tab to calculate margin.", style = MaterialTheme.typography.bodySmall)
+                            }
                             priority.missingParts.forEach { part ->
                                 HorizontalDivider()
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -94,3 +106,6 @@ fun FarmScreen(
         }
     }
 }
+
+private fun normalize(value: String): String =
+    value.lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
