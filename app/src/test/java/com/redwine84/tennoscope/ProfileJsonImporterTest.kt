@@ -46,6 +46,20 @@ class ProfileJsonImporterTest {
         assertEquals("Braton Prime", braton.displayName)
     }
 
+
+    @Test fun parsesAndMergesLoadOutInventoryWithXpInfo() {
+        val json = """{"data":{"profile":{"playerName":"LoadoutTenno","LoadOutInventory":[{"ItemType":"/Lotus/Weapons/Tenno/Rifle/Braton","Name":"Braton","XPInfo":{"Rank":12},"Count":2},{"ItemType":"/lotus/weapons/tenno/rifle/braton","Name":"Braton Prime","XPInfo":{"Rank":30},"Count":1},{"ItemType":"/Lotus/Powersuits/Ninja/AshPrime","Name":"Ash Prime","XPInfo":[{"Rank":20},{"Rank":30}] }]}}}"""
+        val parsed = ProfileJsonImporter().parse(json)
+        assertEquals("LoadoutTenno", parsed.summary.playerName)
+        assertEquals(2, parsed.summary.equipmentCount)
+        val braton = parsed.equipment.single { it.uniqueName.endsWith("/Braton", true) }
+        assertEquals(3, braton.count)
+        assertEquals(30, braton.rank)
+        assertEquals("Braton Prime", braton.displayName)
+        val ash = parsed.equipment.single { it.displayName == "Ash Prime" }
+        assertEquals(30, ash.rank)
+    }
+
     @Test fun rejectsJsonWithoutEquipment() {
         try {
             ProfileJsonImporter().parse("""{"displayName":"No inventory"}""")
