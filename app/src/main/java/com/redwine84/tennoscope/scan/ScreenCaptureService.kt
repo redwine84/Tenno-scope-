@@ -84,7 +84,6 @@ class ScreenCaptureService : Service() {
         val hash = bitmap?.let { sampleHash(it) } ?: 0
         image.close()
         if (bitmap == null) return
-        val dictionary = RewardScanDictionary.items
         ocr?.scan(bitmap, dictionary) { matches ->
             if (matches.isNotEmpty()) serviceScope.launch {
                 RelicRewardPublisher.publish(this@ScreenCaptureService, matches)
