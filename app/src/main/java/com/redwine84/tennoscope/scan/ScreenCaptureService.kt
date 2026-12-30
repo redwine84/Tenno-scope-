@@ -32,7 +32,7 @@ class ScreenCaptureService : Service() {
     private var worker: HandlerThread? = null
     private var ocr: OcrMatcher? = null
     @Volatile private var dictionary: List<String> = RewardScanDictionary.items
-    private var lastFrameHash = 0
+    private var scanBatch: ScanBatch? = null
     private var lastScanAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -81,14 +81,13 @@ class ScreenCaptureService : Service() {
         val bitmap = imageToBitmap(image)
         val hash = bitmap?.let { sampleHash(it) } ?: 0
         image.close()
-        if (bitmap == null || hash == lastFrameHash) { bitmap?.recycle(); return }
-        lastFrameHash = hash
+        if (bitmap == null) return
         val dictionary = RewardScanDictionary.items
         ocr?.scan(bitmap, dictionary) { matches ->
             if (matches.isNotEmpty()) serviceScope.launch {
                 RelicRewardPublisher.publish(this@ScreenCaptureService, matches)
-                val batch = ScanBatch(TennoDatabase.get(this@ScreenCaptureService).dao()).stage(matches, frameHash = hash.toString())
-                ScanBatchEventBus.publish(batch)
+                val batch = scanBatch?.stage(matches, frameHash = hash.toString()).orEmpty()
+                if (batch.isNotBlank()) ScanBatchEventBus.publish(batch)
             }
             bitmap.recycle()
         } ?: bitmap.recycle()
