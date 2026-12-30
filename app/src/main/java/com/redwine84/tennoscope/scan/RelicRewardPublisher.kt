@@ -10,13 +10,17 @@ object RelicRewardPublisher {
         val dao = TennoDatabase.get(context).dao()
         val catalog = runCatching { WarframePrimeCatalog.load(context) }.getOrNull()
         val ownedRows = dao.allOwned()
-        val owned = ownedRows.flatMap { row -> listOf(normalize(row.name) to row, normalize(row.itemId) to row) }.toMap()
+        val profileRows = TennoDatabase.get(context).profileImportDao().latestEquipment()
+        val manualOwned = ownedRows.flatMap { row -> listOf(normalize(row.name) to row.ownedCount, normalize(row.itemId) to row.ownedCount) }.toMap()
+        val profileOwned = profileRows.flatMap { row -> listOf(normalize(row.uniqueName) to row.count, normalize(row.displayName) to row.count) }.toMap()
         val prices = dao.prices().associateBy { normalize(it.itemName) }
         val candidates = matches.map { (name, _) ->
             val key = normalize(name)
             val part = catalog?.findPart(name)
-            val ownedRow = part?.let { owned[normalize(it.id)] } ?: owned[key]
-            val ownedCount = ownedRow?.ownedCount ?: 0
+            val itemCount = maxOf(manualOwned[normalize(part?.id.orEmpty())] ?: 0, manualOwned[key] ?: 0,
+                profileOwned[normalize(part?.id.orEmpty())] ?: 0, profileOwned[key] ?: 0)
+            val rootCount = part?.let { profileOwned[normalize(it.setId)] ?: manualOwned[normalize(it.setId)] } ?: 0
+            val ownedCount = maxOf(itemCount, rootCount)
             val price = prices[key] ?: part?.marketSlug?.let { slug -> prices[normalize(slug)] }
             RewardCandidate(
                 itemName = part?.name ?: name,
