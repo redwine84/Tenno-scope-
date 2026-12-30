@@ -28,6 +28,11 @@ object ScanBatchReview {
         rows.filter { it.selected && it.itemName.isNotBlank() && it.quantity > 0 }.map { row ->
             ScanConfirmation(row.source.id, row.itemName.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_'), row.itemName.trim(), row.quantity, row.refinement)
         }.filter { it.itemId.isNotBlank() }
+    fun commitStatuses(pending: List<AutoScanEntity>, selected: List<ScanConfirmation>): Map<Long, String> {
+        val validIds = pending.map { it.id }.toSet()
+        val confirmedIds = selected.filter { it.rowId in validIds && it.itemId.isNotBlank() && it.quantity > 0 }.map { it.rowId }.toSet()
+        return pending.associate { it.id to if (it.id in confirmedIds) "CONFIRMED" else "DISCARDED" }
+    }
     fun clearSelection(rows: List<ScanReviewRow>) = rows.map { it.copy(selected = false) }
 }
 
