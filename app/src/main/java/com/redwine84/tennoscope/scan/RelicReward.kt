@@ -39,3 +39,30 @@ object RelicRewardStore {
     fun publish(candidates: List<RewardCandidate>) { state.value = RelicRewardRanker.rank(candidates) }
     fun clear() { state.value = emptyList() }
 }
+
+/** Prime availability snapshot; update this list when the official drop tables change. */
+object VaultedPrimeCatalog {
+    const val AS_OF = "2026-12-28"
+    private val vaultedRoots = setOf(
+        "Acceltra Prime", "Afuris Prime", "Akarius Prime", "Akbolto Prime", "Aklex Prime",
+        "Akmagnus Prime", "Aksomati Prime", "Akstiletto Prime", "Akvasto Prime", "Astilla Prime",
+        "Atlas Prime", "Ballistica Prime", "Banshee Prime", "Baruuk Prime", "Baza Prime",
+        "Cedo Prime", "Chroma Prime", "Cobra & Crane Prime", "Corinth Prime", "Corvas Prime",
+        "Destreza Prime", "Dethcube Prime", "Dual Kamas Prime", "Dual Keres Prime", "Dual Zoren Prime",
+        "Epitaph Prime", "Equinox Prime", "Euphona Prime", "Fragor Prime", "Fulmin Prime",
+        "Galatine Prime", "Gara Prime", "Garuda Prime", "Gauss Prime", "Grendel Prime",
+        "Hildryn Prime", "Ivara Prime", "Khora Prime", "Lavos Prime", "Limbo Prime",
+        "Magnus Prime", "Masseter Prime", "Mirage Prime", "Nagantaka Prime", "Nami Skyla Prime",
+        "Nautilus Prime", "Nekros Prime", "Nezha Prime", "Nidus Prime", "Nikana Prime",
+        "Ninkondi Prime", "Octavia Prime", "Oberon Prime", "Okina Prime", "Pandero Prime",
+        "Pangolin Prime", "Panthera Prime", "Phantasma Prime", "Protea Prime", "Pyrana Prime",
+        "Quassus Prime", "Revenant Prime", "Rubico Prime", "Sarofang Prime", "Saryn Prime",
+        "Scourge Prime", "Sevagoth Prime", "Shade Prime", "Silva & Aegis Prime", "Spira Prime",
+        "Stradavar Prime", "Strun Prime", "Sybaris Prime", "Tatsu Prime", "Tekko Prime",
+        "Tenora Prime", "Tiberon Prime", "Tigris Prime", "Tipedo Prime", "Titania Prime",
+        "Trinity Prime", "Trumna Prime", "Vauban Prime", "Velox Prime", "Volnus Prime",
+        "Wisp Prime", "Wukong Prime", "Xaku Prime", "Zephyr Prime"
+    )
+    fun isVaulted(rewardName: String): Boolean =
+        vaultedRoots.any { rewardName.trim().startsWith(it, ignoreCase = true) }
+}
