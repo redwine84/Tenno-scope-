@@ -45,6 +45,11 @@ fun WarframeMarketLinkScreen(
         }
     }
 
+    val displayOrders = orders.filter {
+        it.orderId.isNotBlank() && !it.orderId.equals("null", true) &&
+            it.seller.isNotBlank() && !it.seller.equals("null", true)
+    }.distinctBy { it.orderId.trim().lowercase() }
+
     LaunchedEffect(stored) {
         if (!initialized && stored != null) {
             slug = stored!!.slug
@@ -84,9 +89,9 @@ fun WarframeMarketLinkScreen(
         ) { Text("Save slug & platform") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("${orders.size} orders • ${source.uppercase()}")
+        Text("${displayOrders.size} orders • ${source.uppercase()}")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(orders, key = { it.orderId }) { order ->
+            items(displayOrders, key = { it.orderId.trim().lowercase() }) { order ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${order.itemName.ifBlank { order.itemSlug }} • ${order.orderType.uppercase()}", style = MaterialTheme.typography.titleSmall)
