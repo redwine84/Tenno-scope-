@@ -3,6 +3,7 @@ package com.redwine84.tennoscope.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.util.Locale
 
 data class ParsedProfile(
     val summary: ImportedProfileSummaryEntity,
@@ -27,14 +28,25 @@ class ProfileJsonImporter {
         val items = linkedMapOf<String, OwnedEquipmentEntity>()
         for (index in 0 until rows.length()) {
             val obj = rows.optJSONObject(index) ?: continue
-            val unique = firstString(obj, "uniqueName", "unique_name", "itemType", "ItemType", "type")
+            val unique = firstString(obj, "uniqueName", "unique_name", "itemPath", "ItemPath", "itemType", "ItemType", "type")
+                ?: firstString(obj.optJSONObject("XPInfo") ?: JSONObject(), "itemPath", "ItemPath", "uniqueName")
                 ?: continue
             if (!unique.startsWith("/")) continue
             val name = firstString(obj, "displayName", "name", "itemName", "Name") ?: unique.substringAfterLast('/')
             val itemType = firstString(obj, "type", "itemType", "ItemType", "category") ?: "Unknown"
-            val rank = firstInt(obj, "rank", "level", "xpLevel", "modRank") ?: 0
+            val xpInfo = obj.optJSONObject("XPInfo") ?: obj.optJSONObject("xpInfo") ?: JSONObject()
+            val rank = (firstInt(obj, "rank", "level", "xpLevel", "modRank")
+                ?: firstInt(xpInfo, "rank", "level", "xpRank", "Rank") ?: 0).coerceAtLeast(0)
             val count = (firstInt(obj, "count", "quantity", "itemCount") ?: 1).coerceAtLeast(1)
-            items[unique] = OwnedEquipmentEntity(hash, unique, name, itemType, rank.coerceAtLeast(0), count)
+            val key = unique.trim().lowercase(Locale.ROOT)
+            val incoming = OwnedEquipmentEntity(hash, unique.trim(), name, itemType, rank, count)
+            val previous = items[key]
+            items[key] = if (previous == null) incoming else previous.copy(
+                displayName = if (previous.displayName.isBlank() || previous.displayName == previous.uniqueName.substringAfterLast('/')) name else previous.displayName,
+                itemType = if (previous.itemType == "Unknown") itemType else previous.itemType,
+                rank = maxOf(previous.rank, rank),
+                count = (previous.count.toLong() + count.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            )
         }
         val equipment = items.values.toList()
         return ParsedProfile(
@@ -86,11 +98,11 @@ class ProfileJsonImporter {
     private fun firstString(obj: JSONObject, vararg keys: String): String? {
         for (key in keys) {
             val value = obj.opt(key)
-            if (value is String && value.isNotBlank()) return value
-            if (value is JSONObject) {
-                val nested = firstString(value, "displayName", "name", "value")
-                if (nested != null) return nested
-            }
+            when (value) {
+                is String -> value.trim().takeIf { it.isNotEmpty() && !it.equals("null", true) }
+                is JSONObject -> firstString(value, "displayName", "name", "value", "itemPath", "ItemPath")
+                else -> null
+            }?.let { return it }
         }
         return null
     }
@@ -100,7 +112,8 @@ class ProfileJsonImporter {
             val value = obj.opt(key)
             val parsed = when (value) {
                 is Number -> value.toInt()
-                is String -> value.toIntOrNull()
+                is String -> value.trim().takeIf { !it.equals("null", true) }?.toIntOrNull()
+                is JSONObject -> firstInt(value, "rank", "level", "xpRank", "Rank", "value")
                 else -> null
             }
             if (parsed != null) return parsed
@@ -113,7 +126,8 @@ class ProfileJsonImporter {
             val value = obj.opt(key)
             val parsed = when (value) {
                 is Number -> value.toLong()
-                is String -> value.toLongOrNull()
+                is String -> value.trim().takeIf { !it.equals("null", true) }?.toLongOrNull()
+                is JSONObject -> firstLong(value, "xp", "XP", "value")
                 else -> null
             }
             if (parsed != null) return parsed
