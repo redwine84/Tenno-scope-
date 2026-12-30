@@ -24,7 +24,7 @@ object RelicRewardPublisher {
                 ducatValue = part?.ducats ?: price?.ducats ?: 0,
                 marketPlatinum = price?.platinum,
                 missingSet = part != null && ownedCount == 0,
-                vaulted = part?.vaulted ?: VaultedPrimeCatalog.isVaulted(name)
+                vaulted = part?.vaulted == true
             )
         }
         RelicRewardStore.publish(candidates)
