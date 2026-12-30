@@ -41,7 +41,7 @@ class ProfileJsonImporter {
             }
             val rank = (firstInt(obj, "rank", "level", "xpLevel", "modRank")
                 ?: firstInt(xpInfo, "rank", "level", "xpRank", "Rank") ?: arrayRank ?: 0).coerceAtLeast(0)
-            val count = (firstInt(obj, "count", "quantity", "itemCount") ?: 1).coerceAtLeast(1)
+            val count = (firstInt(obj, "count", "quantity", "itemCount", "Count") ?: 1).coerceAtLeast(1)
             val key = unique.trim().lowercase(Locale.ROOT)
             val incoming = OwnedEquipmentEntity(hash, unique.trim(), name, itemType, rank, count)
             val previous = items[key]
