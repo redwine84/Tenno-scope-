@@ -157,7 +157,7 @@ class WarframeMarketClient(
             val quantity = (number(order.opt("quantity")) ?: 1.0).toInt().coerceAtLeast(1)
             val status = string(user, "status") ?: string(order, "status") ?: "unknown"
             val platform = normalizePlatform(string(order, "platform") ?: normalizedPlatform)
-            val rawId = string(order, "id", "orderId", "order_id")
+            val rawId = string(order, "id", "_id", "orderId", "order_id")
             val synthetic = rawId == null
             val id = rawId ?: syntheticOrderId(normalizedPlatform, itemSlug, seller, orderType, price, quantity, i)
             val parsed = MarketOrder(id, itemSlug, itemName, orderType, price, quantity, seller, status, platform, synthetic)
