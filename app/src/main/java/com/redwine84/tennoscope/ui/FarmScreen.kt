@@ -62,7 +62,7 @@ fun FarmScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(priority.setName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                Text(when (priority.vaulted) { true -> "VAULTED"; false -> "AVAILABLE"; null -> "STATUS UNKNOWN" },
+                                Text(when (priority.vaulted) { true -> "VAULTED"; false -> "AVAILABLE"; null -> "MIXED / UNKNOWN" },
                                     color = if (priority.vaulted == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelSmall)
                             }
