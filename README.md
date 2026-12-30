@@ -8,7 +8,8 @@ Implementation work is developed on `feat/warframe-companion`.
 
 The app bundles a compact offline Prime item/relic catalog derived from WFCD's
 [warframe-items](https://github.com/WFCD/warframe-items) data. The Farm screen can
-manually sync relic reward chances from
+manually sync Prime component names, Ducat values, vaulted availability and relic
+reward chances from
 [warframe-drop-data](https://github.com/WFCD/warframe-drop-data). Sync is user
 initiated; there is no background polling. The bundled snapshot remains available
 offline. Third-party MIT notices are in
