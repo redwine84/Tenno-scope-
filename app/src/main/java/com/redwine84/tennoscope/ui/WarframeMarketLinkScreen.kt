@@ -17,16 +17,21 @@ import com.redwine84.tennoscope.data.TennoDatabase
 import com.redwine84.tennoscope.data.MarketOrder
 import com.redwine84.tennoscope.data.ProfileImportDao
 import com.redwine84.tennoscope.data.WarframeMarketClient
+import com.redwine84.tennoscope.data.RoomMarketResponseCacheStore
+import com.redwine84.tennoscope.data.buildVerifiedWhisper
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
 fun WarframeMarketLinkScreen(
     dao: ProfileImportDao,
-    client: WarframeMarketClient = remember { WarframeMarketClient() },
+    client: WarframeMarketClient? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val marketClient = remember(context, client) {
+        client ?: WarframeMarketClient(persistentCache = RoomMarketResponseCacheStore(TennoDatabase.get(context).dao()))
+    }
     val scope = rememberCoroutineScope()
     val stored by dao.marketSettings().collectAsState(initial = null)
     var slug by remember { mutableStateOf("") }
@@ -89,18 +94,18 @@ fun WarframeMarketLinkScreen(
             singleLine = true
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("pc", "ps4", "xbox", "switch").forEach { value ->
+            listOf("pc", "ps4", "xbox", "switch", "mobile").forEach { value ->
                 FilterChip(selected = platform == value, onClick = { platform = value }, label = { Text(value.uppercase()) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !loading && slug.isNotBlank(), onClick = {
                 source = "user"
-                refresh { client.getUserOrders(slug, platform) }
+                refresh { marketClient.getUserOrders(slug, platform) }
             }) { Text("Refresh user orders") }
             OutlinedButton(enabled = !loading && slug.isNotBlank(), onClick = {
                 source = "item"
-                refresh { client.getItemOrders(slug, platform) }
+                refresh { marketClient.getItemOrders(slug, platform) }
             }) { Text("Refresh item orders") }
         }
         OutlinedButton(
@@ -116,13 +121,11 @@ fun WarframeMarketLinkScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${order.itemName.ifBlank { order.itemSlug }} • ${order.orderType.uppercase()}", style = MaterialTheme.typography.titleSmall)
                         Text("${order.platinum}p • Qty ${order.quantity} • ${order.seller} • ${order.status}")
+                        val whisper = buildVerifiedWhisper(order)
                         OutlinedButton(
-                            enabled = order.seller.isNotBlank() && !order.seller.equals("null", true),
-                            onClick = {
-                            context.copyText(
-                                "/w ${order.seller} Hi! I want to ${if (order.orderType.equals("sell", true)) "buy" else "sell"} ${order.itemName.ifBlank { order.itemSlug }} for ${order.platinum} platinum."
-                            )
-                        }) { Text("Copy /w whisper") }
+                            enabled = whisper != null,
+                            onClick = { whisper?.let(context::copyText) }
+                        ) { Text(if (whisper == null) "Whisper unavailable" else "Copy verified /w") }
                     }
                 }
             }
