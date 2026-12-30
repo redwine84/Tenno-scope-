@@ -43,7 +43,7 @@ import kotlin.math.abs
 @Composable
 fun CameraScannerScreen(
     dictionary: List<String>,
-    onMatches: (List<Pair<String, Double>>) -> Unit,
+    onMatches: (List<Pair<String, Double>>, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -118,7 +118,7 @@ private fun CameraPreviewAnalyzer(
                         recognizer.process(input)
                             .addOnSuccessListener { result ->
                                 val matches = result.textBlocks.flatMap { block -> block.lines }.mapNotNull { ItemMatcher.match(it.text, dictionary) }.distinctBy { it.first }
-                                if (matches.isNotEmpty()) onMatches(matches)
+                                if (matches.isNotEmpty()) onMatches(matches, frameHash.toString())
                             }
                             .addOnCompleteListener { proxy.close() }
                     }
