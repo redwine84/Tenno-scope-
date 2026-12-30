@@ -24,12 +24,39 @@ class WarframeMarketClientTest {
         assertEquals("forma_blueprint", orders.single().itemSlug)
     }
 
-    @Test fun rejectsNullIdsAndUsernamesAndDeduplicatesOrderIdsIgnoringCase() {
+    @Test fun cleansLiteralNullsAndDeduplicatesRealOrderIdsCaseInsensitively() {
         val json = """{"data":[{"id":"null","platinum":5,"user":{"ingameName":"ValidSeller"}},{"id":"order-A","platinum":5,"user":{"ingameName":"null"}},{"id":"order-A","platinum":6,"user":{"ingameName":"FirstSeller"}},{"id":"ORDER-a","platinum":7,"user":{"ingameName":"SecondSeller"}},{"id":"order-B","platinum":8,"user":{"ingameName":"   "}}]}"""
         val orders = WarframeMarketClient().parseOrders(json)
-        assertEquals(1, orders.size)
-        assertEquals("order-A", orders.single().orderId)
-        assertEquals("FirstSeller", orders.single().seller)
-        assertTrue(orders.all { it.orderId.isNotBlank() && it.seller.isNotBlank() })
+        assertEquals(2, orders.size)
+        assertTrue(orders.any { it.syntheticId && it.orderId.startsWith("local-") })
+        val real = orders.single { !it.syntheticId }
+        assertEquals("order-A", real.orderId)
+        assertEquals("FirstSeller", real.seller)
+        assertTrue(orders.all { it.orderId.isNotBlank() && !it.orderId.equals("null", true) })
+    }
+
+    @Test fun blankMarketOrderIdsGetDistinctLocalFallbackIds() {
+        val json = """{"data":[{"id":"","platinum":5,"item":{"slug":"ash_prime_set"},"user":{"ingameName":"SellerA"}},{"id":"   ","platinum":6,"item":{"slug":"ash_prime_set"},"user":{"ingameName":"SellerB"}},{"platinum":7,"item":{"slug":"ash_prime_set"},"user":{"ingameName":"SellerC"}}]}"""
+        val orders = WarframeMarketClient().parseOrders(json, fallbackPlatform = "pc")
+        assertEquals(3, orders.size)
+        assertTrue(orders.all { it.syntheticId })
+        assertEquals(3, orders.map { it.orderId }.distinct().size)
+    }
+
+    @Test fun normalizesSupportedPlatformSlugs() {
+        assertEquals("pc", WarframeMarketClient.normalizePlatform(" Windows "))
+        assertEquals("ps4", WarframeMarketClient.normalizePlatform("PlayStation 5"))
+        assertEquals("xbox", WarframeMarketClient.normalizePlatform("Xbox Series X"))
+        assertEquals("switch", WarframeMarketClient.normalizePlatform("Nintendo Switch"))
+        assertEquals("mobile", WarframeMarketClient.normalizePlatform("Android"))
+    }
+
+    @Test fun rejectsMalformedNonJsonPayloads() {
+        try {
+            WarframeMarketClient().parseOrders("<html>rate limited</html>")
+            fail("Expected malformed JSON to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message!!.contains("JSON"))
+        }
     }
 }
