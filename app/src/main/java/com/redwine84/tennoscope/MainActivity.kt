@@ -168,13 +168,25 @@ class MainActivity : ComponentActivity() {
                                 OutlinedTextField(relicCount, { relicCount = it.filter(Char::isDigit) }, label = { Text("Quantity") }, singleLine = true)
                                 Button(enabled = relicCode.isNotBlank() && (relicCount.toIntOrNull() ?: 0) > 0, onClick = {
                                     scope.launch {
-                                        dao.putRelic(RelicEntity(relicCode.trim(), relicEra, relicRefinement, relicCount.toIntOrNull() ?: 1))
+                                        val code = relicCode.trim()
+                                        val amount = relicCount.toIntOrNull() ?: 1
+                                        val existing = dao.relicByKey(code, relicEra, relicRefinement)
+                                        dao.putRelic(RelicEntity(code, relicEra, relicRefinement, (existing?.count ?: 0) + amount))
                                         relicCode = ""
                                     }
                                 }) { Text("Add owned relic") }
                                 LazyColumn(Modifier.weight(1f)) {
                                     items(relics, key = { "${it.era}-${it.code}-${it.refinement}" }) { relic ->
-                                        ListItem(headlineContent = { Text("${relic.era} ${relic.code} • ${relic.refinement}") }, supportingContent = { Text("Owned: ${relic.count}") })
+                                        ListItem(
+                                            headlineContent = { Text("${relic.era} ${relic.code} • ${relic.refinement}") },
+                                            supportingContent = { Text("Owned: ${relic.count}") },
+                                            trailingContent = {
+                                                Row {
+                                                    TextButton(onClick = { scope.launch { dao.putRelic(relic.copy(count = (relic.count - 1).coerceAtLeast(0))) } }) { Text("−") }
+                                                    TextButton(onClick = { scope.launch { dao.putRelic(relic.copy(count = relic.count + 1)) } }) { Text("+") }
+                                                }
+                                            }
+                                        )
                                     }
                                 }
                             }
