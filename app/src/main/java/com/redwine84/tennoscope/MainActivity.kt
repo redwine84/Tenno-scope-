@@ -63,9 +63,20 @@ class MainActivity : ComponentActivity() {
                 val scanBatch = remember { ScanBatch(dao) }
                 val owned by dao.ownedParts().collectAsState(initial = emptyList())
                 LaunchedEffect(Unit) {
-                    ScanBatchEventBus.batchIds.collect { batch ->
-                        val rows = dao.pending(batch)
-                        if (rows.isNotEmpty()) { pendingBatch = batch; pendingReview = rows }
+                    launch {
+                        dao.history().collect { history ->
+                            val batch = history.firstOrNull { it.status == "PENDING" }?.batchId
+                            if (batch != null && pendingBatch == null) {
+                                val rows = dao.pending(batch)
+                                if (rows.isNotEmpty()) { pendingBatch = batch; pendingReview = rows }
+                            }
+                        }
+                    }
+                    launch {
+                        ScanBatchEventBus.batchIds.collect { batch ->
+                            val rows = dao.pending(batch)
+                            if (rows.isNotEmpty()) { pendingBatch = batch; pendingReview = rows }
+                        }
                     }
                 }
                 Scaffold(topBar = { TopAppBar(title = { Text("TENNO SCOPE") }) }) { padding ->
