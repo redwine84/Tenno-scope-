@@ -26,11 +26,42 @@ data class MarketOrder(
     val syntheticId: Boolean = false
 )
 
+data class CachedMarketResponse(val responseJson: String, val updatedAt: Long)
+
+interface MarketResponseCacheStore {
+    suspend fun get(key: String): CachedMarketResponse?
+    suspend fun put(key: String, responseJson: String, updatedAt: Long)
+    suspend fun remove(key: String)
+}
+
+class RoomMarketResponseCacheStore(private val dao: TennoDao) : MarketResponseCacheStore {
+    override suspend fun get(key: String): CachedMarketResponse? =
+        dao.marketCache(key)?.let { CachedMarketResponse(it.responseJson, it.updatedAt) }
+    override suspend fun put(key: String, responseJson: String, updatedAt: Long) {
+        dao.putMarketCache(MarketResponseCacheEntity(key, responseJson, updatedAt))
+    }
+    override suspend fun remove(key: String) { dao.deleteMarketCache(key) }
+}
+
+fun buildVerifiedWhisper(order: MarketOrder): String? {
+    if (order.syntheticId || order.orderId.isBlank() || order.orderId.equals("null", true)) return null
+    val seller = order.seller.trim()
+    val item = order.itemName.trim().takeIf { it.isNotBlank() && !it.equals("null", true) } ?: return null
+    if (!seller.matches(Regex("[\\p{L}\\p{N}_ -]{1,32}"))) return null
+    if (!order.platinum.isFinite() || order.platinum <= 0.0) return null
+    if (!order.orderType.equals("sell", true) && !order.orderType.equals("buy", true)) return null
+    val safeItem = item.replace(Regex("[\\r\\n\\[\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+    if (safeItem.isBlank()) return null
+    val verb = if (order.orderType.equals("sell", true)) "buy" else "sell"
+    return "/w $seller Hi! I want to $verb [$safeItem] for ${order.platinum} platinum."
+}
+
 class WarframeMarketClient(
     private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build(),
     private val baseUrl: String = "https://api.warframe.market",
     private val cacheTtlMs: Long = 30_000L,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val persistentCache: MarketResponseCacheStore? = null
 ) {
     private data class CacheEntry(val savedAt: Long, val orders: List<MarketOrder>)
     private val cache = ConcurrentHashMap<String, CacheEntry>()
@@ -49,8 +80,17 @@ class WarframeMarketClient(
             val key = "$normalizedPlatform|$path"
             val now = clock()
             cache[key]?.takeIf { now - it.savedAt in 0..cacheTtlMs }?.let { return@withContext it.orders }
+            val persisted = runCatching { persistentCache?.get(key) }.getOrNull()
+            fun cachedOrders(): List<MarketOrder>? = persisted?.let {
+                runCatching { parseOrders(it.responseJson, fallbackItem, normalizedPlatform) }.getOrNull()
+            }
+            if (persisted != null && now - persisted.updatedAt in 0..cacheTtlMs) {
+                cachedOrders()?.let { cache[key] = CacheEntry(persisted.updatedAt, it); return@withContext it }
+                runCatching { persistentCache?.remove(key) }
+            }
             val cooldown = cooldownUntil[key] ?: 0L
             if (now < cooldown) {
+                cachedOrders()?.let { return@withContext it }
                 throw IOException("Warframe Market is rate-limiting this request. Retry in ${((cooldown - now + 999) / 1000)} seconds.")
             }
             val request = Request.Builder().url(baseUrl.trimEnd('/') + path)
@@ -64,6 +104,7 @@ class WarframeMarketClient(
                         val backoff = retryAfter ?: minOf(60_000L, 2_000L * (1L shl (attempt - 1).coerceAtMost(5)))
                         cooldownUntil[key] = clock() + backoff
                     }
+                    cachedOrders()?.let { return@withContext it }
                     throw IOException("Warframe Market HTTP ${response.code}")
                 }
                 val raw = response.body?.string()?.takeIf { it.isNotBlank() }
@@ -75,7 +116,9 @@ class WarframeMarketClient(
                 } catch (error: IllegalArgumentException) {
                     throw IOException("Warframe Market returned an unexpected response.", error)
                 }
-                cache[key] = CacheEntry(clock(), parsed)
+                val savedAt = clock()
+                cache[key] = CacheEntry(savedAt, parsed)
+                runCatching { persistentCache?.put(key, raw, savedAt) }
                 failures.remove(key)
                 cooldownUntil.remove(key)
                 parsed
