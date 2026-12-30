@@ -37,12 +37,12 @@ class ProfileJsonImporterTest {
     }
 
     @Test fun mergesDuplicateItemPathsCaseInsensitivelyAndCombinesXpInfo() {
-        val json = """{"displayName":"MergeTest","equipment":[{"itemPath":"/Lotus/Weapons/Braton","displayName":"Braton","count":2,"XPInfo":{"Rank":12}},{"ItemPath":"/lotus/weapons/braton","displayName":"Braton Prime","count":3,"XPInfo":{"Rank":30}},{"itemPath":"/Lotus/Weapons/Lato","count":1}]}"""
+        val json = """{"displayName":"MergeTest","equipment":[{"itemPath":"/Lotus/Weapons/Braton","displayName":"Braton","count":2,"XPInfo":{"Rank":12}},{"ItemPath":"/lotus/weapons/braton","displayName":"Braton Prime","count":3,"XPInfo":{"Rank":30}},{"itemPath":"/LOTUS/WEAPONS/BRATON","count":1,"XPInfo":[{"Rank":35}]}]}"""
         val parsed = ProfileJsonImporter().parse(json)
-        assertEquals(2, parsed.summary.equipmentCount)
+        assertEquals(1, parsed.summary.equipmentCount)
         val braton = parsed.equipment.single { it.uniqueName.equals("/Lotus/Weapons/Braton", true) }
-        assertEquals(5, braton.count)
-        assertEquals(30, braton.rank)
+        assertEquals(6, braton.count)
+        assertEquals(35, braton.rank)
         assertEquals("Braton", braton.displayName)
     }
 
