@@ -83,7 +83,11 @@ class ScreenCaptureService : Service() {
         lastFrameHash = hash
         val dictionary = RewardScanDictionary.items
         ocr?.scan(bitmap, dictionary) { matches ->
-            if (matches.isNotEmpty()) serviceScope.launch { RelicRewardPublisher.publish(this@ScreenCaptureService, matches) }
+            if (matches.isNotEmpty()) serviceScope.launch {
+                RelicRewardPublisher.publish(this@ScreenCaptureService, matches)
+                val batch = ScanBatch(TennoDatabase.get(this@ScreenCaptureService).dao()).stage(matches, frameHash = hash.toString())
+                ScanBatchEventBus.publish(batch)
+            }
             bitmap.recycle()
         } ?: bitmap.recycle()
     }
