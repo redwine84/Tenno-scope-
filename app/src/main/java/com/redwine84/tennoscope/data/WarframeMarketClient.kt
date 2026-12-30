@@ -39,6 +39,7 @@ class RoomMarketResponseCacheStore(private val dao: TennoDao) : MarketResponseCa
         dao.marketCache(key)?.let { CachedMarketResponse(it.responseJson, it.updatedAt) }
     override suspend fun put(key: String, responseJson: String, updatedAt: Long) {
         dao.putMarketCache(MarketResponseCacheEntity(key, responseJson, updatedAt))
+        dao.pruneMarketCache(updatedAt - TimeUnit.DAYS.toMillis(7))
     }
     override suspend fun remove(key: String) { dao.deleteMarketCache(key) }
 }
