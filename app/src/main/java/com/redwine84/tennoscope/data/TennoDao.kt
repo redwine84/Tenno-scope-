@@ -4,6 +4,7 @@ import androidx.room.*
 import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.redwine84.tennoscope.scan.ScanConfirmation
 
 @Dao
 interface TennoDao {
@@ -11,24 +12,37 @@ interface TennoDao {
     @Query("SELECT * FROM relics ORDER BY era, code") fun relics(): kotlinx.coroutines.flow.Flow<List<RelicEntity>>
     @Query("SELECT * FROM market_prices") suspend fun prices(): List<MarketPriceEntity>
     @Query("SELECT * FROM prime_sets") suspend fun sets(): List<PrimeSetEntity>
+    @Query("SELECT * FROM owned_parts WHERE itemId = :id LIMIT 1") suspend fun ownedById(id: String): OwnedPartEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putOwned(item: OwnedPartEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putRelic(item: RelicEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putPrice(item: MarketPriceEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSet(item: PrimeSetEntity)
     @Insert suspend fun stage(items: List<AutoScanEntity>)
-    @Query("SELECT * FROM autoscan_history WHERE batchId = :batch AND status = 'PENDING'") suspend fun pending(batch: String): List<AutoScanEntity>
-    @Query("UPDATE autoscan_history SET status = 'CONFIRMED' WHERE batchId = :batch") suspend fun confirm(batch: String)
+    @Query("SELECT * FROM autoscan_history WHERE batchId = :batch AND status = 'PENDING' ORDER BY id") suspend fun pending(batch: String): List<AutoScanEntity>
+    @Query("UPDATE autoscan_history SET status = 'DISCARDED' WHERE batchId = :batch AND status = 'PENDING'") suspend fun discardPending(batch: String)
+    @Query("UPDATE autoscan_history SET status = 'CONFIRMED' WHERE batchId = :batch AND id IN (:ids)") suspend fun markConfirmed(batch: String, ids: List<Long>)
     @Query("SELECT * FROM autoscan_history ORDER BY createdAt DESC LIMIT 100") fun history(): kotlinx.coroutines.flow.Flow<List<AutoScanEntity>>
+
+    @Transaction
+    suspend fun confirmSelected(batch: String, selected: List<ScanConfirmation>) {
+        val validPending = pending(batch).map { it.id }.toSet()
+        val accepted = selected.filter { it.rowId in validPending && it.itemId.isNotBlank() && it.quantity > 0 }
+        discardPending(batch)
+        accepted.forEach { row ->
+            val old = ownedById(row.itemId)
+            putOwned(OwnedPartEntity(row.itemId, row.itemName, old?.ducats ?: 0, (old?.ownedCount ?: 0) + row.quantity))
+        }
+        if (accepted.isNotEmpty()) markConfirmed(batch, accepted.map { it.rowId })
+    }
+
+    @Query("UPDATE autoscan_history SET status = 'DISCARDED' WHERE batchId = :batch AND status = 'PENDING'")
+    suspend fun discardBatch(batch: String)
 }
 
 @Database(
-    entities = [
-        OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class,
-        MarketPriceEntity::class, AutoScanEntity::class,
-        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class
-    ],
-    version = 2,
-    exportSchema = true
+    entities = [OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class, MarketPriceEntity::class, AutoScanEntity::class,
+        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class],
+    version = 3, exportSchema = true
 )
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
@@ -42,10 +56,17 @@ abstract class TennoDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS market_link_settings (id INTEGER NOT NULL PRIMARY KEY, slug TEXT NOT NULL, platform TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
             }
         }
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE autoscan_history ADD COLUMN refinement TEXT NOT NULL DEFAULT 'intact'")
+                db.execSQL("ALTER TABLE autoscan_history ADD COLUMN frameHash TEXT")
+                db.execSQL("ALTER TABLE autoscan_history ADD COLUMN duplicateFrame INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         @Volatile private var INSTANCE: TennoDatabase? = null
         fun get(context: android.content.Context): TennoDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db")
-                .addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
         }
     }
 }
