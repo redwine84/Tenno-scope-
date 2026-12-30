@@ -81,8 +81,11 @@ class WarframeMarketClient(
             val now = clock()
             cache[key]?.takeIf { now - it.savedAt in 0..cacheTtlMs }?.let { return@withContext it.orders }
             val persisted = runCatching { persistentCache?.get(key) }.getOrNull()
-            fun cachedOrders(): List<MarketOrder>? = persisted?.let {
-                runCatching { parseOrders(it.responseJson, fallbackItem, normalizedPlatform) }.getOrNull()
+            fun cachedOrders(allowStale: Boolean = false): List<MarketOrder>? = persisted?.let {
+                val age = now - it.updatedAt
+                val maxAge = if (allowStale) 5 * 60_000L else cacheTtlMs
+                if (age !in 0..maxAge) null
+                else runCatching { parseOrders(it.responseJson, fallbackItem, normalizedPlatform) }.getOrNull()
             }
             if (persisted != null && now - persisted.updatedAt in 0..cacheTtlMs) {
                 cachedOrders()?.let { cache[key] = CacheEntry(persisted.updatedAt, it); return@withContext it }
@@ -90,7 +93,7 @@ class WarframeMarketClient(
             }
             val cooldown = cooldownUntil[key] ?: 0L
             if (now < cooldown) {
-                cachedOrders()?.let { return@withContext it }
+                cachedOrders(allowStale = true)?.let { return@withContext it }
                 throw IOException("Warframe Market is rate-limiting this request. Retry in ${((cooldown - now + 999) / 1000)} seconds.")
             }
             val request = Request.Builder().url(baseUrl.trimEnd('/') + path)
@@ -98,7 +101,7 @@ class WarframeMarketClient(
             val response = try {
                 client.newCall(request).execute()
             } catch (error: IOException) {
-                cachedOrders()?.let { return@withContext it }
+                cachedOrders(allowStale = true)?.let { return@withContext it }
                 throw error
             }
             response.use { response ->
@@ -109,8 +112,8 @@ class WarframeMarketClient(
                         val retryAfter = response.header("Retry-After")?.toLongOrNull()?.times(1000L)
                         val backoff = retryAfter ?: minOf(60_000L, 2_000L * (1L shl (attempt - 1).coerceAtMost(5)))
                         cooldownUntil[key] = clock() + backoff
+                        cachedOrders(allowStale = true)?.let { return@withContext it }
                     }
-                    cachedOrders()?.let { return@withContext it }
                     throw IOException("Warframe Market HTTP ${response.code}")
                 }
                 val raw = response.body?.string()?.takeIf { it.isNotBlank() }
