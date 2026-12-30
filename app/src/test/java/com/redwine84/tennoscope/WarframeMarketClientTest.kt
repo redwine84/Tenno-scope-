@@ -3,7 +3,7 @@ package com.redwine84.tennoscope
 import com.redwine84.tennoscope.data.WarframeMarketClient
 import com.redwine84.tennoscope.data.MarketResponseCacheStore
 import com.redwine84.tennoscope.data.CachedMarketResponse
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.io.IOException
 import org.junit.Assert.*
@@ -58,7 +58,7 @@ class WarframeMarketClientTest {
 
 
 
-    @Test fun persistentTtlCacheServesFreshResponseWithoutNetwork() = runTest {
+    @Test fun persistentTtlCacheServesFreshResponseWithoutNetwork() = runBlocking {
         val json = """{"data":[{"id":"cached-1","type":"sell","platinum":10,"item":{"slug":"ash_prime_set","i18n":{"en":"Ash Prime Set"}},"user":{"ingameName":"CacheSeller"}}]}"""
         var networkCalls = 0
         val store = object : MarketResponseCacheStore {
