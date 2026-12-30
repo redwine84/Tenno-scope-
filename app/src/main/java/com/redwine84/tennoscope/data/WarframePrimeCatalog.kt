@@ -81,10 +81,21 @@ data class WarframePrimeCatalog(
         return cleanFallback.ifBlank { "Unknown item" }
     }
 
+    val scanNames: List<String>
+        get() = sets.flatMap { set -> set.parts.flatMap { part ->
+            if (part.name.endsWith(" Blueprint", true)) listOf(part.name)
+            else listOf(part.name, "${part.name} Blueprint")
+        } }.distinct()
+
     fun findPart(idOrName: String): CatalogPrimePart? {
-        val key = idOrName.trim().lowercase(Locale.ROOT)
+        val key = normalize(idOrName)
         return sets.asSequence().flatMap { it.parts.asSequence() }
-            .firstOrNull { it.id.lowercase(Locale.ROOT) == key || normalize(it.name) == normalize(key) }
+            .firstOrNull {
+                it.id.equals(idOrName.trim(), true) ||
+                    normalize(it.name) == key ||
+                    normalize(it.name + " Blueprint") == key ||
+                    normalize(it.name.removeSuffix(" Blueprint")) == key
+            }
     }
 
     companion object {
