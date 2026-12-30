@@ -194,7 +194,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("Add owned relic") }
                                 LazyColumn(Modifier.weight(1f)) {
-                                    items(relics, key = { "${it.era}-${it.code}-${it.refinement}" }) { relic ->
+                                    if (relics.none { it.count > 0 }) item { Text("No owned relic stacks yet. Add the relics you have; catalogue rows with zero quantity stay hidden.") }
+                                    items(relics.filter { it.count > 0 }, key = { "${it.era}-${it.code}-${it.refinement}" }) { relic ->
                                         ListItem(
                                             headlineContent = { Text("${relic.era} ${relic.code} • ${relic.refinement}") },
                                             supportingContent = { Text("Owned: ${relic.count}") },
