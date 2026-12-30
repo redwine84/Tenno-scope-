@@ -2,6 +2,7 @@ package com.redwine84.tennoscope.scan
 
 import android.app.*
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -35,6 +36,9 @@ class ScreenCaptureService : Service() {
     @Volatile private var dictionary: List<String> = RewardScanDictionary.items
     private var scanBatch: ScanBatch? = null
     private var lastScanAt = 0L
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureDensity = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -64,11 +68,12 @@ class ScreenCaptureService : Service() {
         val width = max(1, metrics.widthPixels)
         val height = max(1, metrics.heightPixels)
         val density = metrics.densityDpi
+        captureWidth = width
+        captureHeight = height
+        captureDensity = density
         worker = HandlerThread("tenno-projection-ocr").also { it.start() }
         val handler = Handler(worker!!.looper)
-        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { imageReader ->
-            imageReader.setOnImageAvailableListener({ source -> analyzeLatest(source) }, handler)
-        }
+        reader = createReader(width, height, handler)
         ocr = OcrMatcher()
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSelf() }
@@ -79,6 +84,43 @@ class ScreenCaptureService : Service() {
         )
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        resizeCaptureSurface()
+    }
+
+    private fun createReader(width: Int, height: Int, handler: Handler): ImageReader =
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { imageReader ->
+            imageReader.setOnImageAvailableListener({ source -> analyzeLatest(source) }, handler)
+        }
+
+    private fun resizeCaptureSurface() {
+        val activeDisplay = display ?: return
+        val activeWorker = worker ?: return
+        val metrics = resources.displayMetrics
+        val width = max(1, metrics.widthPixels)
+        val height = max(1, metrics.heightPixels)
+        val density = metrics.densityDpi
+        if (width == captureWidth && height == captureHeight && density == captureDensity) return
+        val handler = Handler(activeWorker.looper)
+        val replacement = runCatching { createReader(width, height, handler) }.getOrNull() ?: return
+        runCatching {
+            activeDisplay.resize(width, height, density)
+            activeDisplay.setSurface(replacement.surface)
+        }.onFailure {
+            replacement.setOnImageAvailableListener(null, null)
+            replacement.close()
+            return
+        }
+        val previous = reader
+        reader = replacement
+        captureWidth = width
+        captureHeight = height
+        captureDensity = density
+        lastScanAt = 0L
+        previous?.setOnImageAvailableListener(null, null)
+        previous?.close()
+    }
     private fun analyzeLatest(source: ImageReader) {
         val image = try { source.acquireLatestImage() } catch (_: Exception) { null } ?: return
         val now = SystemClock.elapsedRealtime()
