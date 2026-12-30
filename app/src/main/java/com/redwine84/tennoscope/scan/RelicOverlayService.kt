@@ -58,8 +58,8 @@ class RelicOverlayService : Service(), LifecycleOwner {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
-            ACTION_UNLOCK -> setLocked(false)
-            ACTION_LOCK -> setLocked(true)
+            ACTION_UNLOCK -> updateLocked(false)
+            ACTION_LOCK -> updateLocked(true)
         }
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY }
         registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -103,7 +103,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("RELIC REWARDS", style = MaterialTheme.typography.labelLarge)
-                        TextButton(onClick = { setLocked(!locked) }) { Text(if (locked) "Locked" else "Lock") }
+                        TextButton(onClick = { updateLocked(!locked) }) { Text(if (locked) "Locked" else "Lock") }
                     }
                     if (slots.isEmpty()) Text("Waiting for scanner rewards", style = MaterialTheme.typography.bodySmall)
                     slots.take(4).forEachIndexed { index, slot ->
@@ -137,7 +137,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
         if (locked) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return flags
     }
-    private fun setLocked(value: Boolean) {
+    private fun updateLocked(value: Boolean) {
         locked = value
         prefs.edit().putBoolean("locked", value).apply()
         params?.let { p -> p.flags = baseFlags(); try { windowManager?.updateViewLayout(overlay, p) } catch (_: Exception) { } }
