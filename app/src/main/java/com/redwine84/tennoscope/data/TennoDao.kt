@@ -19,6 +19,61 @@ interface TennoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putRelic(item: RelicEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putPrice(item: MarketPriceEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSet(item: PrimeSetEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSets(items: List<PrimeSetEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCatalogParts(items: List<PrimeCatalogPartEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCatalogRelicRewards(items: List<PrimeCatalogRelicRewardEntity>)
+    @Query("DELETE FROM prime_catalog_parts") suspend fun clearCatalogParts()
+    @Query("DELETE FROM prime_catalog_relic_rewards") suspend fun clearCatalogRelicRewards()
+    @Query("DELETE FROM prime_sets") suspend fun clearPrimeSets()
+
+    @Transaction
+    suspend fun replacePrimeCatalog(sets: List<PrimeSetEntity>, parts: List<PrimeCatalogPartEntity>, rewards: List<PrimeCatalogRelicRewardEntity>) {
+        clearPrimeSets()
+        clearCatalogParts()
+        clearCatalogRelicRewards()
+        if (sets.isNotEmpty()) putSets(sets)
+        if (parts.isNotEmpty()) putCatalogParts(parts)
+        if (rewards.isNotEmpty()) putCatalogRelicRewards(rewards)
+    }
+
+    @Query("""
+        SELECT p.setId AS setId, s.name AS setName, p.itemId AS itemId, p.name AS itemName,
+               p.ducats AS ducats, p.vaulted AS vaulted
+        FROM prime_catalog_parts p
+        INNER JOIN prime_sets s ON s.setId = p.setId
+        WHERE
+          COALESCE((SELECT SUM(op.ownedCount) FROM owned_parts op
+                    WHERE lower(op.itemId) = lower(p.itemId) OR lower(op.name) = lower(p.name)), 0)
+          + COALESCE((SELECT SUM(oe.count) FROM owned_equipment oe
+                      WHERE oe.profileHash = :profileHash AND lower(oe.uniqueName) = lower(p.itemId)), 0) <= 0
+          AND COALESCE((SELECT SUM(oe2.count) FROM owned_equipment oe2
+                        WHERE oe2.profileHash = :profileHash AND lower(oe2.uniqueName) = lower(p.setId)), 0) = 0
+          AND COALESCE((SELECT SUM(op2.ownedCount) FROM owned_parts op2
+                        WHERE lower(op2.itemId) = lower(p.setId) OR lower(op2.name) = lower(s.name)), 0) = 0
+        ORDER BY s.name, p.name
+    """)
+    fun missingPrimeParts(profileHash: String): kotlinx.coroutines.flow.Flow<List<MissingPrimePartRow>>
+
+    @Query("""
+        SELECT p.setId AS setId, s.name AS setName, p.itemId AS itemId, p.name AS itemName,
+               r.relicName AS relicName, inv.refinement AS refinement, inv.count AS relicCount,
+               r.chance AS chance, r.rarity AS rarity, p.vaulted AS vaulted
+        FROM prime_catalog_parts p
+        INNER JOIN prime_sets s ON s.setId = p.setId
+        INNER JOIN prime_catalog_relic_rewards r ON lower(r.itemId) = lower(p.itemId)
+        INNER JOIN relics inv ON lower(inv.era || ' ' || inv.code) = lower(r.relicName)
+        WHERE
+          COALESCE((SELECT SUM(op.ownedCount) FROM owned_parts op
+                    WHERE lower(op.itemId) = lower(p.itemId) OR lower(op.name) = lower(p.name)), 0)
+          + COALESCE((SELECT SUM(oe.count) FROM owned_equipment oe
+                      WHERE oe.profileHash = :profileHash AND lower(oe.uniqueName) = lower(p.itemId)), 0) <= 0
+          AND COALESCE((SELECT SUM(oe2.count) FROM owned_equipment oe2
+                        WHERE oe2.profileHash = :profileHash AND lower(oe2.uniqueName) = lower(p.setId)), 0) = 0
+          AND COALESCE((SELECT SUM(op2.ownedCount) FROM owned_parts op2
+                        WHERE lower(op2.itemId) = lower(p.setId) OR lower(op2.name) = lower(s.name)), 0) = 0
+        ORDER BY s.name, p.name, r.relicName
+    """)
+    fun ownedRelicFarmMatches(profileHash: String): kotlinx.coroutines.flow.Flow<List<OwnedRelicFarmMatch>>
     @Insert suspend fun stage(items: List<AutoScanEntity>)
     @Query("SELECT * FROM autoscan_history WHERE batchId = :batch AND status = 'PENDING' ORDER BY id") suspend fun pending(batch: String): List<AutoScanEntity>
     @Query("UPDATE autoscan_history SET status = 'DISCARDED' WHERE batchId = :batch AND status = 'PENDING'") suspend fun discardPending(batch: String)
@@ -49,8 +104,9 @@ interface TennoDao {
 
 @Database(
     entities = [OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class, MarketPriceEntity::class, AutoScanEntity::class,
-        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class, MarketResponseCacheEntity::class],
-    version = 4, exportSchema = true
+        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class, MarketResponseCacheEntity::class,
+        PrimeCatalogPartEntity::class, PrimeCatalogRelicRewardEntity::class],
+    version = 5, exportSchema = true
 )
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
@@ -76,10 +132,19 @@ abstract class TennoDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS market_response_cache (cacheKey TEXT NOT NULL, responseJson TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(cacheKey))")
             }
         }
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS prime_catalog_parts (setId TEXT NOT NULL, name TEXT NOT NULL, itemId TEXT NOT NULL, ducats INTEGER NOT NULL, vaulted INTEGER, marketSlug TEXT, PRIMARY KEY(setId, itemId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_prime_catalog_parts_itemId ON prime_catalog_parts(itemId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS prime_catalog_relic_rewards (relicId TEXT NOT NULL, relicName TEXT NOT NULL, era TEXT NOT NULL, relicVaulted INTEGER NOT NULL, itemId TEXT NOT NULL, itemName TEXT NOT NULL, chance REAL NOT NULL, rarity TEXT NOT NULL, marketSlug TEXT, PRIMARY KEY(relicId, itemId))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_prime_catalog_relic_rewards_itemId ON prime_catalog_relic_rewards(itemId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_prime_catalog_relic_rewards_relicName ON prime_catalog_relic_rewards(relicName)")
+            }
+        }
         @Volatile private var INSTANCE: TennoDatabase? = null
         fun get(context: android.content.Context): TennoDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
         }
     }
 }
