@@ -63,8 +63,8 @@ interface TennoDao {
         INNER JOIN prime_sets s ON s.setId = p.setId
         INNER JOIN prime_catalog_relic_rewards r ON lower(r.itemId) = lower(p.itemId)
         INNER JOIN relics inv ON lower(inv.era || ' ' || inv.code) = lower(r.relicName)
-        WHERE
-          COALESCE((SELECT SUM(op.ownedCount) FROM owned_parts op
+        WHERE inv.count > 0
+          AND COALESCE((SELECT SUM(op.ownedCount) FROM owned_parts op
                     WHERE lower(op.itemId) = lower(p.itemId) OR lower(op.name) = lower(p.name)), 0)
           + COALESCE((SELECT SUM(oe.count) FROM owned_equipment oe
                       WHERE oe.profileHash = :profileHash AND lower(oe.uniqueName) = lower(p.itemId)), 0) <= 0
