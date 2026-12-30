@@ -25,6 +25,27 @@ class ProfileJsonImporterTest {
         assertEquals(3, parsed.equipment.single().count)
     }
 
+    @Test fun nullAndLiteralNullFieldsUseSafeDefaultsAndSkipInvalidRows() {
+        val json = """{"displayName":"null","masteryRank":"null","masteryXp":null,"equipment":[null,{"uniqueName":null,"itemPath":"null","name":"null","rank":"null","count":"null"},{"itemPath":"/Lotus/Valid","displayName":"Valid","XPInfo":{"Rank":7}}]}"""
+        val parsed = ProfileJsonImporter().parse(json)
+        assertEquals("Unknown Tenno", parsed.summary.playerName)
+        assertEquals(0, parsed.summary.masteryRank)
+        assertEquals(0L, parsed.summary.masteryXp)
+        assertEquals(1, parsed.equipment.size)
+        assertEquals("Valid", parsed.equipment.single().displayName)
+        assertEquals(7, parsed.equipment.single().rank)
+    }
+
+    @Test fun mergesDuplicateItemPathsCaseInsensitivelyAndCombinesXpInfo() {
+        val json = """{"displayName":"MergeTest","equipment":[{"itemPath":"/Lotus/Weapons/Braton","displayName":"Braton","count":2,"XPInfo":{"Rank":12}},{"ItemPath":"/lotus/weapons/braton","displayName":"Braton Prime","count":3,"XPInfo":{"Rank":30}},{"itemPath":"/Lotus/Weapons/Lato","count":1}]}"""
+        val parsed = ProfileJsonImporter().parse(json)
+        assertEquals(2, parsed.summary.equipmentCount)
+        val braton = parsed.equipment.single { it.uniqueName.equals("/Lotus/Weapons/Braton", true) }
+        assertEquals(5, braton.count)
+        assertEquals(30, braton.rank)
+        assertEquals("Braton", braton.displayName)
+    }
+
     @Test fun rejectsJsonWithoutEquipment() {
         try {
             ProfileJsonImporter().parse("""{"displayName":"No inventory"}""")
