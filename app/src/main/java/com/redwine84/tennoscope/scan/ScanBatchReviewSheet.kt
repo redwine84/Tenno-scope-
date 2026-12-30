@@ -34,7 +34,8 @@ fun ScanBatchReviewSheet(
                                     Text(row.itemName, style = MaterialTheme.typography.titleSmall)
                                     Text("OCR confidence ${(row.source.confidence * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                                 }
-                                if (row.duplicateFrame) AssistChip(onClick = {}, label = { Text("Duplicate frame") })
+                                if (row.duplicateFrame) Text("Duplicate frame", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                                if (row.duplicateMatch) Text("Repeated match", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
                             }
                             OutlinedTextField(value = row.itemName, onValueChange = { rows[index] = row.copy(itemName = it) },
                                 label = { Text("Matched item") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
