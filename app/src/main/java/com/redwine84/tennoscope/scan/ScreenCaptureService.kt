@@ -46,7 +46,8 @@ class ScreenCaptureService : Service() {
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra("data", Intent::class.java)
             else @Suppress("DEPRECATION") intent?.getParcelableExtra("data")
         if (resultCode != Activity.RESULT_OK || data == null) { stopSelf(); return START_NOT_STICKY }
-        serviceScope.launch {\n            dictionary = (RewardScanDictionary.items + TennoDatabase.get(this@ScreenCaptureService).dao().allOwned().map { it.name }).distinct()\n        }\n        startProjection(resultCode, data)
+        serviceScope.launch {
+            dictionary = (RewardScanDictionary.items + TennoDatabase.get(this@ScreenCaptureService).dao().allOwned().map { it.name }).distinct()\n        }\n        startProjection(resultCode, data)
         return START_NOT_STICKY
     }
 
