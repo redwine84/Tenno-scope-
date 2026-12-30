@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(catalog) {
                     catalog?.let { loaded ->
                         val prefs = getSharedPreferences("tenno_catalog", MODE_PRIVATE)
-                        if (prefs.getString("source", null) != loaded.sourceDate) {
+                        if (prefs.getString("source", null) != loaded.sourceDate || dao.catalogPartCount() == 0) {
                             runCatching {
                                 dao.replacePrimeCatalog(loaded.roomSets(), loaded.roomParts(), loaded.roomRewards())
                                 prefs.edit().putString("source", loaded.sourceDate).apply()
