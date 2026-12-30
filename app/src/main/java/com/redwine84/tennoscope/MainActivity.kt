@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                 } },
                                 modifier = Modifier.weight(1f)
                             )
-                            "Profile" -> ProfileImportScreen(profileDao, Modifier.weight(1f))
+                            "Profile" -> ProfileImportScreen(profileDao, catalog, Modifier.weight(1f))
                             "Market" -> WarframeMarketLinkScreen(profileDao, modifier = Modifier.weight(1f))
                             "Farm" -> FarmScreen(
                                 catalog = catalog,
