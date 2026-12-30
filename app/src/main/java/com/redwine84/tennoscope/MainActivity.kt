@@ -81,8 +81,17 @@ class MainActivity : ComponentActivity() {
                 val relics by dao.relics().collectAsState(initial = emptyList())
                 val summaries by profileDao.summaries().collectAsState(initial = emptyList())
                 val latestProfileHash = summaries.firstOrNull()?.profileHash
+                val roomMissingParts by remember(latestProfileHash) {
+                    dao.missingPrimeParts(latestProfileHash.orEmpty())
+                }.collectAsState(initial = emptyList())
+                val roomFarmMatches by remember(latestProfileHash) {
+                    dao.ownedRelicFarmMatches(latestProfileHash.orEmpty())
+                }.collectAsState(initial = emptyList())
                 LaunchedEffect(Unit) {
                     catalog = runCatching { WarframePrimeCatalog.load(this@MainActivity) }.getOrNull()
+                }
+                LaunchedEffect(catalog) {
+                    catalog?.let { dao.replacePrimeCatalog(it.roomSets(), it.roomParts(), it.roomRewards()) }
                 }
                 LaunchedEffect(latestProfileHash) {
                     if (latestProfileHash == null) profileEquipment = emptyList()
@@ -206,6 +215,8 @@ class MainActivity : ComponentActivity() {
                                 equipment = profileEquipment,
                                 ownedParts = owned,
                                 ownedRelics = relics,
+                                roomMissingParts = roomMissingParts,
+                                roomFarmMatches = roomFarmMatches,
                                 syncing = catalogSyncing,
                                 syncMessage = catalogMessage,
                                 onSync = {
