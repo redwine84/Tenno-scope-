@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.redwine84.tennoscope.data.MarketLinkSettingsEntity
+import com.redwine84.tennoscope.data.MarketPriceEntity
+import com.redwine84.tennoscope.data.TennoDatabase
 import com.redwine84.tennoscope.data.MarketOrder
 import com.redwine84.tennoscope.data.ProfileImportDao
 import com.redwine84.tennoscope.data.WarframeMarketClient
@@ -40,7 +42,24 @@ fun WarframeMarketLinkScreen(
             loading = true
             error = null
             runCatching { request() }
-                .onSuccess { orders = it }
+                .onSuccess { result ->
+                    orders = result
+                    if (source == "item" && result.isNotEmpty()) {
+                        val sellOrders = result.filter { it.orderType.equals("sell", true) && it.platinum.isFinite() && it.platinum >= 0.0 }
+                        if (sellOrders.isNotEmpty()) {
+                            val itemId = result.first().itemSlug.ifBlank { slug.trim() }.lowercase(Locale.ROOT)
+                            val cacheDao = TennoDatabase.get(context).dao()
+                            val oldPrice = cacheDao.prices().firstOrNull { it.itemId.equals(itemId, true) }
+                            cacheDao.putPrice(MarketPriceEntity(
+                                itemId = itemId,
+                                itemName = result.first().itemName.ifBlank { result.first().itemSlug },
+                                platinum = sellOrders.map { it.platinum }.average(),
+                                ducats = oldPrice?.ducats ?: 0,
+                                updatedAt = System.currentTimeMillis()
+                            ))
+                        }
+                    }
+                }
                 .onFailure { error = it.message ?: "Market request failed." }
             loading = false
         }
