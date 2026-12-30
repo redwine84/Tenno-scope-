@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
@@ -42,7 +44,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
     private var windowManager: WindowManager? = null
     private var overlay: ComposeView? = null
     private var params: WindowManager.LayoutParams? = null
-    private var locked = true
+    private var locked by mutableStateOf(true)
     private val prefs by lazy { getSharedPreferences("relic_overlay", Context.MODE_PRIVATE) }
     override fun onBind(intent: Intent?): IBinder? = null
 
