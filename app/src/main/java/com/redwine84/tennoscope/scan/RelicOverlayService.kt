@@ -111,7 +111,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
                                 Text("${index + 1}. ${slot.itemName}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 Text(slot.highlight.name.replace('_', ' '), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             }
-                            Text("Owned ${slot.ownedCount}  •  ${slot.ducatValue} Ducats  •  ${slot.marketPlatinum?.let { it.toString() + "p" } ?: "Market n/a"}", style = MaterialTheme.typography.labelSmall)
+                            Text("Owned ${slot.ownedCount}  •  ${if (slot.ducatValue > 0) slot.ducatValue.toString() else "—"} Ducats  •  ${slot.marketPlatinum?.let { it.toString() + "p" } ?: "Market n/a"}", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     if (!locked) {
