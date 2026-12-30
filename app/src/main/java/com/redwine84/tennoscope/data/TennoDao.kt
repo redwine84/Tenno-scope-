@@ -107,7 +107,7 @@ interface TennoDao {
     entities = [OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class, MarketPriceEntity::class, AutoScanEntity::class,
         ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class, MarketResponseCacheEntity::class,
         PrimeCatalogPartEntity::class, PrimeCatalogRelicRewardEntity::class],
-    version = 5, exportSchema = true
+    version = 6, exportSchema = true
 )
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
@@ -142,10 +142,18 @@ abstract class TennoDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_prime_catalog_relic_rewards_relicName ON prime_catalog_relic_rewards(relicName)")
             }
         }
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE relics_new (code TEXT NOT NULL, era TEXT NOT NULL, refinement TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(era, code, refinement))")
+                db.execSQL("INSERT OR REPLACE INTO relics_new (code, era, refinement, count) SELECT code, era, refinement, count FROM relics")
+                db.execSQL("DROP TABLE relics")
+                db.execSQL("ALTER TABLE relics_new RENAME TO relics")
+            }
+        }
         @Volatile private var INSTANCE: TennoDatabase? = null
         fun get(context: android.content.Context): TennoDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
         }
     }
 }
