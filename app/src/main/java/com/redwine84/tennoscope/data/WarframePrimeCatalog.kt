@@ -180,7 +180,7 @@ data class WarframePrimeCatalog(
                         is JSONObject -> {
                             val itemName = value.optString("itemName")
                             val relicName = itemName.replace(Regex("(?i)\\s+Relic$"), "").trim()
-                            if (Regex("(?i)^(Lith|Meso|Neo|Axi|Requiem|Omnia)\\s+[A-Z]\\d+$").matches(relicName)) {
+                            if (Regex("(?i)^(Lith|Meso|Neo|Axi|Requiem|Omnia)\\s+(?:[A-Z]\\d+|[IVX]+)$").matches(relicName)) {
                                 activeRelicNames.add(normalize(relicName))
                             }
                             val keys = value.keys()
