@@ -24,3 +24,10 @@ data class AutoScanEntity(
     val frameHash: String? = null,
     @androidx.room.ColumnInfo(defaultValue = "0") val duplicateFrame: Boolean = false
 )
+
+@Entity(tableName = "market_response_cache", primaryKeys = ["cacheKey"])
+data class MarketResponseCacheEntity(
+    val cacheKey: String,
+    val responseJson: String,
+    val updatedAt: Long
+)
