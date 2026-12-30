@@ -28,7 +28,7 @@ object RelicRewardRanker {
                 )
             }
         }
-        val best = unique.values.maxOfOrNull(::score)
+        val best = unique.values.maxOfOrNull(::score)?.takeIf { it > 0.0 }
         return unique.values.sortedWith(compareByDescending<RewardCandidate> { score(it) }.thenBy { it.itemName.lowercase(Locale.ROOT) })
             .take(limit).map { c ->
                 val tag = when {
