@@ -9,7 +9,8 @@ data class ScanReviewRow(
     val itemName: String = source.itemName,
     val quantity: Int = source.quantity.coerceAtLeast(1),
     val refinement: String = source.refinement,
-    val duplicateFrame: Boolean = source.duplicateFrame
+    val duplicateFrame: Boolean = source.duplicateFrame,
+    val duplicateMatch: Boolean = false
 )
 data class ScanConfirmation(val rowId: Long, val itemId: String, val itemName: String, val quantity: Int, val refinement: String)
 
@@ -18,8 +19,9 @@ object ScanBatchReview {
         val seen = mutableSetOf<String>()
         return pending.map { row ->
             val key = row.itemName.trim().lowercase(Locale.ROOT)
-            val duplicate = row.duplicateFrame || !seen.add(key)
-            ScanReviewRow(row, selected = !duplicate, duplicateFrame = duplicate)
+            val duplicateMatch = !seen.add(key)
+            val duplicate = row.duplicateFrame || duplicateMatch
+            ScanReviewRow(row, selected = !duplicate, duplicateFrame = row.duplicateFrame, duplicateMatch = duplicateMatch)
         }
     }
     fun confirmations(rows: List<ScanReviewRow>): List<ScanConfirmation> =
