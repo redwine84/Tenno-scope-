@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.redwine84.tennoscope.data.OwnedEquipmentEntity
+import com.redwine84.tennoscope.data.MissingPrimePartRow
+import com.redwine84.tennoscope.data.OwnedRelicFarmMatch
 import com.redwine84.tennoscope.data.OwnedPartEntity
 import com.redwine84.tennoscope.data.RelicEntity
 import com.redwine84.tennoscope.data.WarframePrimeCatalog
@@ -20,6 +22,8 @@ fun FarmScreen(
     equipment: List<OwnedEquipmentEntity>,
     ownedParts: List<OwnedPartEntity>,
     ownedRelics: List<RelicEntity>,
+    roomMissingParts: List<MissingPrimePartRow>,
+    roomFarmMatches: List<OwnedRelicFarmMatch>,
     syncing: Boolean,
     syncMessage: String?,
     onSync: () -> Unit,
@@ -46,6 +50,7 @@ fun FarmScreen(
             Button(onClick = onSync, enabled = !syncing && catalog != null) { Text(if (syncing) "Syncing…" else "Sync WFCD") }
         }
         syncMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+        Text("Room inventory query: ${roomMissingParts.size} missing parts • ${roomFarmMatches.size} owned-relic reward matches", style = MaterialTheme.typography.labelSmall)
         if (catalog == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("The bundled Prime catalogue is being loaded.")
