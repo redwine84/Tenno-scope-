@@ -101,9 +101,11 @@ class ScreenCaptureService : Service() {
         val buffer = plane.buffer
         buffer.rewind()
         padded.copyPixelsFromBuffer(buffer)
-        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-        padded.recycle()
-        cropped
+        if (paddedWidth == image.width) padded else {
+            val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            padded.recycle()
+            cropped
+        }
     } catch (_: Exception) { null }
 
     private fun sampleHash(bitmap: Bitmap): Int {
