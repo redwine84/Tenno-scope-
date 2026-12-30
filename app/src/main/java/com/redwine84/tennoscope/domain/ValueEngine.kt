@@ -1,6 +1,7 @@
 package com.redwine84.tennoscope.domain
 
 import com.redwine84.tennoscope.data.CatalogPrimeSet
+import com.redwine84.tennoscope.data.CatalogRelic
 import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import java.util.Locale
 
@@ -24,6 +25,33 @@ object ValueEngine {
         }
         return rewards.take(4).mapIndexed { i, reward -> reward.platinum * (weights.getOrNull(i) ?: 0.0) }.sum()
     }
+
+    fun expectedCatalogRelicValue(relic: CatalogRelic, refinement: String, marketPlatinum: Map<String, Double>): Double {
+        return relic.rewards.sumOf { reward ->
+            val chance = effectiveDropChance(reward.chance, reward.rarity, refinement)
+            val price = marketPlatinum[normalize(reward.marketSlug.orEmpty())]
+                ?: marketPlatinum[normalize(reward.itemName)]
+                ?: 0.0
+            price * chance / 100.0
+        }
+    }
+
+    private fun effectiveDropChance(intactChance: Double, rarity: String, refinement: String): Double {
+        return when (refinement.lowercase(Locale.ROOT)) {
+            "radiant" -> when (rarity.lowercase(Locale.ROOT)) {
+                "common" -> 16.67; "uncommon" -> 20.0; "rare" -> 10.0; else -> intactChance
+            }
+            "flawless" -> when (rarity.lowercase(Locale.ROOT)) {
+                "common" -> 20.0; "uncommon" -> 17.0; "rare" -> 6.0; else -> intactChance
+            }
+            "exceptional" -> when (rarity.lowercase(Locale.ROOT)) {
+                "common" -> 23.33; "uncommon" -> 13.0; "rare" -> 4.0; else -> intactChance
+            }
+            "intact" -> intactChance
+            else -> 0.0
+        }
+    }
+
     fun missingSet(parts: List<SetPart>, owned: Map<String, Int>, setPricePlat: Double, setName: String = ""): SetResult {
         val normalizedOwned = owned.entries.associate { normalize(it.key) to it.value }
         val missing = parts.filter { (normalizedOwned[normalize(it.itemId)] ?: normalizedOwned[normalize(it.name)] ?: 0) <= 0 }
