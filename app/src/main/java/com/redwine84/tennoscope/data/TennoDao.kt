@@ -12,6 +12,7 @@ interface TennoDao {
     @Query("SELECT * FROM owned_parts ORDER BY name") fun ownedParts(): kotlinx.coroutines.flow.Flow<List<OwnedPartEntity>>
     @Query("SELECT * FROM relics ORDER BY era, code") fun relics(): kotlinx.coroutines.flow.Flow<List<RelicEntity>>
     @Query("SELECT * FROM market_prices") suspend fun prices(): List<MarketPriceEntity>
+    @Query("SELECT * FROM market_prices") fun pricesFlow(): kotlinx.coroutines.flow.Flow<List<MarketPriceEntity>>
     @Query("SELECT * FROM prime_sets") suspend fun sets(): List<PrimeSetEntity>
     @Query("SELECT * FROM owned_parts WHERE itemId = :id LIMIT 1") suspend fun ownedById(id: String): OwnedPartEntity?
     @Query("SELECT * FROM relics WHERE code = :code AND era = :era AND refinement = :refinement LIMIT 1") suspend fun relicByKey(code: String, era: String, refinement: String): RelicEntity?
