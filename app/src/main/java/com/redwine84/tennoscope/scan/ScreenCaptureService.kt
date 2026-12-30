@@ -47,7 +47,9 @@ class ScreenCaptureService : Service() {
             else @Suppress("DEPRECATION") intent?.getParcelableExtra("data")
         if (resultCode != Activity.RESULT_OK || data == null) { stopSelf(); return START_NOT_STICKY }
         serviceScope.launch {
-            dictionary = (RewardScanDictionary.items + TennoDatabase.get(this@ScreenCaptureService).dao().allOwned().map { it.name }).distinct()\n        }\n        startProjection(resultCode, data)
+            dictionary = (RewardScanDictionary.items + TennoDatabase.get(this@ScreenCaptureService).dao().allOwned().map { it.name }).distinct()
+        }
+        startProjection(resultCode, data)
         return START_NOT_STICKY
     }
 
