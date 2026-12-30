@@ -25,6 +25,9 @@ interface TennoDao {
     @Query("UPDATE autoscan_history SET status = 'CONFIRMED' WHERE batchId = :batch AND id IN (:ids)") suspend fun markConfirmed(batch: String, ids: List<Long>)
     @Query("UPDATE autoscan_history SET itemName = :itemName, quantity = :quantity, refinement = :refinement WHERE id = :rowId AND batchId = :batch") suspend fun applyReviewEdits(batch: String, rowId: Long, itemName: String, quantity: Int, refinement: String)
     @Query("SELECT * FROM autoscan_history ORDER BY createdAt DESC LIMIT 100") fun history(): kotlinx.coroutines.flow.Flow<List<AutoScanEntity>>
+    @Query("SELECT * FROM market_response_cache WHERE cacheKey = :key LIMIT 1") suspend fun marketCache(key: String): MarketResponseCacheEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putMarketCache(item: MarketResponseCacheEntity)
+    @Query("DELETE FROM market_response_cache WHERE cacheKey = :key") suspend fun deleteMarketCache(key: String)
 
     @Transaction
     suspend fun confirmSelected(batch: String, selected: List<ScanConfirmation>) {
@@ -46,8 +49,8 @@ interface TennoDao {
 
 @Database(
     entities = [OwnedPartEntity::class, RelicEntity::class, PrimeSetEntity::class, MarketPriceEntity::class, AutoScanEntity::class,
-        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class],
-    version = 3, exportSchema = true
+        ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class, MarketResponseCacheEntity::class],
+    version = 4, exportSchema = true
 )
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
@@ -68,10 +71,15 @@ abstract class TennoDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE autoscan_history ADD COLUMN duplicateFrame INTEGER NOT NULL DEFAULT 0")
             }
         }
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS market_response_cache (cacheKey TEXT NOT NULL, responseJson TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(cacheKey))")
+            }
+        }
         @Volatile private var INSTANCE: TennoDatabase? = null
         fun get(context: android.content.Context): TennoDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, TennoDatabase::class.java, "tenno-scope.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
         }
     }
 }
