@@ -90,7 +90,7 @@ fun FarmScreen(
                     }
                 }
             }
-            Text("Catalog snapshot: ${catalog.sourceDate}. Prime vault flags are sourced from the bundled WFCD item data; sync refreshes relic drop chances.", style = MaterialTheme.typography.bodySmall)
+            Text("Catalog snapshot: ${catalog.sourceDate}. Sync refreshes Prime part names, Ducats, vault availability and relic drop chances.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
