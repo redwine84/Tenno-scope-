@@ -83,17 +83,19 @@ class ProfileJsonImporter {
     }
 
     private fun hasProfileFields(obj: JSONObject): Boolean =
-        listOf("equipment", "ownedEquipment", "Equipped", "Inventory", "items", "masteryRank", "playerLevel")
+        listOf("equipment", "ownedEquipment", "LoadOutInventory", "loadOutInventory", "Equipped", "Inventory", "items", "masteryRank", "playerLevel")
             .any { obj.has(it) }
 
     private fun findEquipmentArray(obj: JSONObject): JSONArray? {
-        val keys = listOf("equipment", "ownedEquipment", "Equipped", "Inventory", "items", "Equipment")
+        val keys = listOf("equipment", "ownedEquipment", "LoadOutInventory", "loadOutInventory", "Equipped", "Inventory", "items", "Equipment")
         for (key in keys) {
             obj.optJSONArray(key)?.let { return it }
             val wrapped = obj.optJSONObject(key)
             if (wrapped != null) {
                 wrapped.optJSONArray("items")?.let { return it }
                 wrapped.optJSONArray("equipment")?.let { return it }
+                wrapped.optJSONArray("LoadOutInventory")?.let { return it }
+                wrapped.optJSONArray("Inventory")?.let { return it }
             }
         }
         return null
