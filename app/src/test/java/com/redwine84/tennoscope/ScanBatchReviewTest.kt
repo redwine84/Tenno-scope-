@@ -36,6 +36,17 @@ class ScanBatchReviewTest {
         assertEquals("radiant", selected.single().refinement)
     }
 
+    @Test fun commitPlanConfirmsOnlySelectedRowsAndDiscardsTheRest() {
+        val pending = listOf(
+            AutoScanEntity(id = 10, batchId = "batch", itemName = "Ash", confidence = .9f, quantity = 1, status = "PENDING"),
+            AutoScanEntity(id = 11, batchId = "batch", itemName = "Volt", confidence = .8f, quantity = 1, status = "PENDING")
+        )
+        val selected = listOf(ScanConfirmation(10, "ash", "Ash", 2, "radiant"))
+        val states = ScanBatchReview.commitStatuses(pending, selected)
+        assertEquals("CONFIRMED", states[10])
+        assertEquals("DISCARDED", states[11])
+    }
+
     @Test fun clearSelectionTransitionsEveryRowToUnselected() {
         val rows = ScanBatchReview.rows(listOf(
             AutoScanEntity(id = 1, batchId = "b", itemName = "A", confidence = .9f, quantity = 1, status = "PENDING")
