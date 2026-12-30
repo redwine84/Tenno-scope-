@@ -1,0 +1,30 @@
+package com.redwine84.tennoscope.scan
+
+import com.redwine84.tennoscope.data.AutoScanEntity
+import java.util.Locale
+
+data class ScanReviewRow(
+    val source: AutoScanEntity,
+    val selected: Boolean = true,
+    val itemName: String = source.itemName,
+    val quantity: Int = source.quantity.coerceAtLeast(1),
+    val refinement: String = source.refinement,
+    val duplicateFrame: Boolean = source.duplicateFrame
+)
+data class ScanConfirmation(val rowId: Long, val itemId: String, val itemName: String, val quantity: Int, val refinement: String)
+
+object ScanBatchReview {
+    fun rows(pending: List<AutoScanEntity>): List<ScanReviewRow> {
+        val seen = mutableSetOf<String>()
+        return pending.map { row ->
+            val key = row.itemName.trim().lowercase(Locale.ROOT)
+            val duplicate = row.duplicateFrame || !seen.add(key)
+            ScanReviewRow(row, selected = !duplicate, duplicateFrame = duplicate)
+        }
+    }
+    fun confirmations(rows: List<ScanReviewRow>): List<ScanConfirmation> =
+        rows.filter { it.selected && it.itemName.isNotBlank() && it.quantity > 0 }.map { row ->
+            ScanConfirmation(row.source.id, row.itemName.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_'), row.itemName.trim(), row.quantity, row.refinement)
+        }.filter { it.itemId.isNotBlank() }
+    fun clearSelection(rows: List<ScanReviewRow>) = rows.map { it.copy(selected = false) }
+}
