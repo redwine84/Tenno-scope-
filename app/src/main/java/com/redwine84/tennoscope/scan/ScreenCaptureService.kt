@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.redwine84.tennoscope.data.TennoDatabase
+import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +50,8 @@ class ScreenCaptureService : Service() {
         val dao = TennoDatabase.get(this@ScreenCaptureService).dao()
         scanBatch = ScanBatch(dao)
         serviceScope.launch {
-            dictionary = (RewardScanDictionary.items + dao.allOwned().map { it.name }).distinct()
+            val catalogNames = runCatching { WarframePrimeCatalog.load(this@ScreenCaptureService).scanNames }.getOrDefault(emptyList())
+            dictionary = (catalogNames + RewardScanDictionary.items + dao.allOwned().map { it.name }).distinct()
         }
         startProjection(resultCode, data)
         return START_NOT_STICKY
@@ -88,9 +90,11 @@ class ScreenCaptureService : Service() {
         if (bitmap == null) return
         ocr?.scan(bitmap, dictionary) { matches ->
             if (matches.isNotEmpty()) serviceScope.launch {
-                RelicRewardPublisher.publish(this@ScreenCaptureService, matches)
                 val batch = scanBatch?.stage(matches, frameHash = hash.toString()).orEmpty()
-                if (batch.isNotBlank()) ScanBatchEventBus.publish(batch)
+                if (batch.isNotBlank()) {
+                    RelicRewardPublisher.publish(this@ScreenCaptureService, matches)
+                    ScanBatchEventBus.publish(batch)
+                }
             }
             bitmap.recycle()
         } ?: bitmap.recycle()
