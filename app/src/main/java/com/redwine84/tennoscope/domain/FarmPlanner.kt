@@ -24,29 +24,31 @@ object FarmPlanner {
         relicCatalog: List<CatalogRelic>
     ): List<FarmPriority> {
         val owned = ownedCounts.entries.associate { normalize(it.key) to it.value.coerceAtLeast(0) }
-        val relicStacks = ownedRelics.filter { it.count > 0 }.associateBy { normalize(it.name) }
+        val relicStacks = ownedRelics.filter { it.count > 0 }.groupBy { normalize(it.name) }
         return sets.mapNotNull { set ->
             val ownsBuiltSet = (owned[normalize(set.id)] ?: owned[normalize(set.name)] ?: 0) > 0
             val missing = if (ownsBuiltSet) emptyList() else set.parts.filter { part ->
                 (owned[normalize(part.id)] ?: owned[normalize(part.name)] ?: 0) <= 0
             }.map { part ->
                 val sources = relicCatalog.filter { relic ->
-                    if (relicStacks[normalize(relic.name)] == null) return@filter false
+                    if (relicStacks[normalize(relic.name)].isNullOrEmpty()) return@filter false
                     relic.rewards.any { it.itemId.equals(part.id, true) || normalize(it.itemName) == normalize(part.name) }
                 }
-                val ownedSources = sources.mapNotNull { relic ->
-                    val stack = relicStacks[normalize(relic.name)] ?: return@mapNotNull null
+                val ownedSources = sources.flatMap { relic ->
+                    val stacks = relicStacks[normalize(relic.name)].orEmpty()
                     val reward = relic.rewards.firstOrNull { it.itemId.equals(part.id, true) || normalize(it.itemName) == normalize(part.name) }
-                        ?: return@mapNotNull null
-                    val chance = effectiveChance(reward.chance, reward.rarity, stack.refinement)
-                    Triple(relic.name, stack.count, chance)
+                        ?: return@flatMap emptyList()
+                    stacks.map { stack ->
+                        val chance = effectiveChance(reward.chance, reward.rarity, stack.refinement)
+                        Triple(relic.name, stack.count, chance)
+                    }
                 }
                 val expected = ownedSources.sumOf { (_, count, chance) -> count * chance / 100.0 }
-                FarmPartTarget(part.name, part.ducats, part.vaulted, ownedSources.map { it.first }, expected)
+                FarmPartTarget(part.name, part.ducats, part.vaulted, ownedSources.map { it.first }.distinct(), expected)
             }
             if (missing.isEmpty()) return@mapNotNull null
             val ready = missing.count { it.ownedRelicNames.isNotEmpty() }
-            val relicCount = missing.flatMap { it.ownedRelicNames }.distinct().sumOf { name -> relicStacks[normalize(name)]?.count ?: 0 }
+            val relicCount = missing.flatMap { it.ownedRelicNames }.distinct().sumOf { name -> relicStacks[normalize(name)].orEmpty().sumOf { it.count } }
             val expected = missing.sumOf { min(1.0, it.expectedChance) }
             val score = ready * 100.0 + expected * 25.0 + relicCount * 2.0
             FarmPriority(set.name, set.vaulted, missing, ready, relicCount, score)
