@@ -43,7 +43,7 @@ class ProfileJsonImporterTest {
         val braton = parsed.equipment.single { it.uniqueName.equals("/Lotus/Weapons/Braton", true) }
         assertEquals(6, braton.count)
         assertEquals(35, braton.rank)
-        assertEquals("Braton", braton.displayName)
+        assertEquals("Braton Prime", braton.displayName)
     }
 
     @Test fun rejectsJsonWithoutEquipment() {
