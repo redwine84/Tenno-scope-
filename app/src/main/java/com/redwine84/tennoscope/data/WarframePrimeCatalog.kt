@@ -119,6 +119,7 @@ data class WarframePrimeCatalog(
         private const val CACHE_FILE = "warframe_prime_catalog_cache.json"
         private const val DROP_TABLE_URL = "https://raw.githubusercontent.com/WFCD/warframe-drop-data/main/data/all.json"
         private const val COMPONENTS_URL = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Components.json"
+        private const val RELICS_URL = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Relics.json"
         @Volatile private var memoryCatalog: WarframePrimeCatalog? = null
         @Volatile private var memoryCatalogModified: Long = Long.MIN_VALUE
         private val client = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
@@ -160,6 +161,22 @@ data class WarframePrimeCatalog(
                     val id = component.optString("uniqueName")
                     if (id.isNotBlank()) componentsById[id] = component
                 }
+                val relicsRequest = Request.Builder().url(RELICS_URL)
+                    .header("User-Agent", "TennoScope-Android/0.1").get().build()
+                val relicsRaw = client.newCall(relicsRequest).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("WFCD relic catalogue sync failed (HTTP ${response.code}).")
+                    response.body?.string()?.takeIf { it.isNotBlank() }
+                        ?: throw IOException("WFCD returned an empty relic catalogue.")
+                }
+                val relicRows = JSONArray(relicsRaw)
+                val vaultedByName = HashMap<String, Boolean>()
+                for (index in 0 until relicRows.length()) {
+                    val relic = relicRows.optJSONObject(index) ?: continue
+                    if (!relic.optString("type").equals("Relic", true)) continue
+                    val name = relic.optString("name")
+                    if (!name.endsWith(" Intact", true)) continue
+                    vaultedByName[normalize(name.replace(Regex("(?i)\\s+Intact$"), ""))] = relic.optBoolean("vaulted")
+                }
                 val dropRelics = root.optJSONArray("relics") ?: throw IOException("WFCD response has no relic table.")
                 val chances = HashMap<String, Double>()
                 for (i in 0 until dropRelics.length()) {
@@ -196,7 +213,7 @@ data class WarframePrimeCatalog(
                 }
                 val updatedRelics = current.relics.distinctBy { normalize(it.name) }.map { relic ->
                     val key = normalize(relic.name)
-                    val vaulted = if (activeRelicNames.isEmpty()) relic.vaulted else key !in activeRelicNames
+                    val vaulted = if (key in activeRelicNames) false else vaultedByName[key] ?: relic.vaulted
                     relic.copy(vaulted = vaulted, rewards = relic.rewards.map { reward ->
                         reward.copy(chance = chances["$key|${normalize(reward.itemName)}"] ?: reward.chance)
                     })
