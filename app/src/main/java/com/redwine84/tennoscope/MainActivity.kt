@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +23,13 @@ import com.redwine84.tennoscope.data.AutoScanEntity
 import com.redwine84.tennoscope.data.OwnedPartEntity
 import com.redwine84.tennoscope.data.TennoDatabase
 import com.redwine84.tennoscope.scan.CameraScannerScreen
+import com.redwine84.tennoscope.scan.RelicOverlayController
+import com.redwine84.tennoscope.scan.RelicRewardPublisher
+import com.redwine84.tennoscope.scan.RewardScanDictionary
 import com.redwine84.tennoscope.scan.ScanBatch
+import com.redwine84.tennoscope.scan.ScanBatchEventBus
+import com.redwine84.tennoscope.scan.ScanBatchReviewSheet
+import com.redwine84.tennoscope.scan.ScanCaptureService
 import com.redwine84.tennoscope.scan.ScreenCaptureService
 import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
@@ -38,6 +46,9 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, service)
             }
         }
+        val overlayPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (RelicOverlayController.hasPermission(this)) RelicOverlayController.start(this)
+        }
         val database = TennoDatabase.get(this)
         val dao = database.dao()
         val profileDao = database.profileImportDao()
@@ -48,9 +59,16 @@ class MainActivity : ComponentActivity() {
                 var count by remember { mutableStateOf("1") }
                 var pendingReview by remember { mutableStateOf<List<AutoScanEntity>>(emptyList()) }
                 var pendingBatch by remember { mutableStateOf<String?>(null) }
+                var overlayLocked by remember { mutableStateOf(true) }
                 val scope = rememberCoroutineScope()
                 val scanBatch = remember { ScanBatch(dao) }
                 val owned by dao.ownedParts().collectAsState(initial = emptyList())
+                LaunchedEffect(Unit) {
+                    ScanBatchEventBus.batchIds.collect { batch ->
+                        val rows = dao.pending(batch)
+                        if (rows.isNotEmpty()) { pendingBatch = batch; pendingReview = rows }
+                    }
+                }
                 Scaffold(topBar = { TopAppBar(title = { Text("TENNO SCOPE") }) }) { padding ->
                     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text("Prime inventory • relic intelligence", style = MaterialTheme.typography.titleMedium)
@@ -75,21 +93,34 @@ class MainActivity : ComponentActivity() {
                                     items(owned) { part -> ListItem(headlineContent = { Text(part.name) }, supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${part.ducats}") }) }
                                 }
                             }
-                            "Relics" -> Text("Relic catalogue and refinement valuation. Use Camera mode for external monitor scanning or Screen for explicit MediaProjection consent.")
+                            "Relics" -> Text("Relic catalogue and refinement valuation. Camera and screen scanners feed the same four-slot reward overlay.")
                             "Screen" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("ON-DEVICE SCREEN SCAN", style = MaterialTheme.typography.titleMedium)
-                                Text("Android requests explicit screen-capture consent. No game-chat injection.")
+                                Text("Android requests explicit screen-capture consent. OCR results feed the reward overlay and ScanBatch review. No game-chat injection.")
                                 Button(onClick = {
                                     val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                                     projectionLauncher.launch(manager.createScreenCaptureIntent())
                                 }) { Text("Start screen capture") }
+                                OutlinedButton(onClick = { stopService(Intent(this@MainActivity, ScreenCaptureService::class.java)) }) { Text("Stop screen capture") }
+                                Divider()
+                                Text("Floating reward overlay", style = MaterialTheme.typography.titleMedium)
+                                Button(onClick = {
+                                    if (RelicOverlayController.hasPermission(this@MainActivity)) RelicOverlayController.start(this@MainActivity)
+                                    else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                                }) { Text(if (RelicOverlayController.hasPermission(this@MainActivity)) "Start 4-slot overlay" else "Grant overlay permission") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { overlayLocked = false; RelicOverlayController.lock(this@MainActivity, false) }) { Text("Unlock / move") }
+                                    OutlinedButton(onClick = { overlayLocked = true; RelicOverlayController.lock(this@MainActivity, true) }) { Text("Lock / passthrough") }
+                                    OutlinedButton(onClick = { RelicOverlayController.stop(this@MainActivity) }) { Text("Stop overlay") }
+                                }
+                                Text(if (overlayLocked) "Locked: touches pass through the overlay." else "Unlocked: drag to reposition and adjust size.", style = MaterialTheme.typography.bodySmall)
                             }
                             "Camera" -> CameraScannerScreen(
-                                dictionary = (owned.map { it.name } + listOf("Ash Prime Neuroptics", "Volt Prime Systems", "Forma Blueprint", "Orokin Cell")).distinct(),
+                                dictionary = (owned.map { it.name } + RewardScanDictionary.items).distinct(),
                                 onMatches = { matches -> scope.launch {
+                                    RelicRewardPublisher.publish(this@MainActivity, matches)
                                     val batch = scanBatch.stage(matches)
-                                    pendingBatch = batch
-                                    pendingReview = dao.pending(batch)
+                                    ScanBatchEventBus.publish(batch)
                                 } },
                                 modifier = Modifier.weight(1f)
                             )
@@ -97,28 +128,28 @@ class MainActivity : ComponentActivity() {
                             "Market" -> WarframeMarketLinkScreen(profileDao, modifier = Modifier.weight(1f))
                             else -> Text("Farm priorities are calculated from missing Prime set components and relic rewards as catalogue data is synced.")
                         }
-                        if (pendingReview.isNotEmpty()) AlertDialog(
-                            onDismissRequest = { pendingReview = emptyList(); pendingBatch = null },
-                            title = { Text("Review & confirm scan") },
-                            text = { Column { pendingReview.forEach { Text("${it.itemName} • ${(it.confidence * 100).toInt()}%") } } },
-                            confirmButton = { TextButton(onClick = { scope.launch {
-                                pendingBatch?.let { batch ->
-                                    pendingReview.forEach { row ->
-                                        val id = row.itemName.lowercase().replace(" ", "_")
-                                        val existing = owned.firstOrNull { it.itemId == id }
-                                        dao.putOwned(OwnedPartEntity(id, row.itemName, existing?.ducats ?: 0, (existing?.ownedCount ?: 0) + row.quantity))
-                                    }
-                                    scanBatch.confirm(batch)
-                                }
-                                pendingReview = emptyList(); pendingBatch = null
-                            } }) { Text("Confirm") } },
-                            dismissButton = { TextButton(onClick = { pendingReview = emptyList(); pendingBatch = null }) { Text("Discard") } }
-                        )
                         if (tab in setOf("Inventory", "Relics", "Farm")) {
                             Spacer(Modifier.height(6.dp))
                             OutlinedButton(onClick = { copyTradeMessage("WTS [Prime Part] 10p") }) { Text("Copy trade-chat template") }
                         }
                     }
+                }
+                if (pendingBatch != null && pendingReview.isNotEmpty()) {
+                    ScanBatchReviewSheet(
+                        pending = pendingReview,
+                        onDiscard = {
+                            val batch = pendingBatch
+                            if (batch != null) scope.launch { scanBatch.discard(batch) }
+                            pendingReview = emptyList(); pendingBatch = null
+                        },
+                        onConfirm = { selected ->
+                            val batch = pendingBatch
+                            if (batch != null) scope.launch {
+                                scanBatch.confirm(batch, selected)
+                                pendingReview = emptyList(); pendingBatch = null
+                            }
+                        }
+                    )
                 }
             }
         }
