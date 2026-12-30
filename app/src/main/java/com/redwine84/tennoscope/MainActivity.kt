@@ -126,14 +126,28 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(10.dp))
                         when (tab) {
                             "Inventory" -> {
-                                OutlinedTextField(name, { name = it }, label = { Text("Prime part name") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(name, { name = it }, label = { Text("Prime part or set name") }, modifier = Modifier.fillMaxWidth())
+                                if (name.isNotBlank()) {
+                                    catalog?.scanNames?.filter { it.contains(name.trim(), true) }?.take(4)?.forEach { suggestion ->
+                                        TextButton(onClick = { name = suggestion }) { Text(suggestion) }
+                                    }
+                                    catalog?.sets?.filter { it.name.contains(name.trim(), true) }?.take(2)?.forEach { suggestion ->
+                                        TextButton(onClick = { name = suggestion.name }) { Text("${suggestion.name} (complete build)") }
+                                    }
+                                }
                                 OutlinedTextField(count, { count = it.filter(Char::isDigit) }, label = { Text("Owned count") })
                                 Button(onClick = {
                                     if (name.isNotBlank()) scope.launch {
-                                        dao.putOwned(OwnedPartEntity(name.trim().lowercase().replace(" ", "_"), name.trim(), 0, count.toIntOrNull() ?: 1))
+                                        val part = catalog?.findPart(name.trim())
+                                        val set = catalog?.sets?.firstOrNull { it.name.equals(name.trim(), true) }
+                                        val itemId = part?.id ?: set?.id ?: name.trim().lowercase().replace(" ", "_")
+                                        val displayName = part?.name ?: set?.name ?: name.trim()
+                                        val old = dao.ownedById(itemId)
+                                        val amount = count.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                        dao.putOwned(OwnedPartEntity(itemId, displayName, part?.ducats ?: old?.ducats ?: 0, (old?.ownedCount ?: 0) + amount))
                                         name = ""
                                     }
-                                }) { Text("Add part") }
+                                }) { Text("Add owned item") }
                                 LazyColumn(Modifier.weight(1f)) {
                                     items(owned) { part ->
                                         ListItem(
