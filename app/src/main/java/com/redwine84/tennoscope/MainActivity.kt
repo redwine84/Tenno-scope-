@@ -37,6 +37,7 @@ import com.redwine84.tennoscope.scan.ScreenCaptureService
 import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
 import com.redwine84.tennoscope.ui.FarmScreen
+import com.redwine84.tennoscope.domain.ValueEngine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 val scanBatch = remember { ScanBatch(dao) }
                 val owned by dao.ownedParts().collectAsState(initial = emptyList())
                 val relics by dao.relics().collectAsState(initial = emptyList())
+                val marketPrices by dao.pricesFlow().collectAsState(initial = emptyList())
                 val summaries by profileDao.summaries().collectAsState(initial = emptyList())
                 val latestProfileHash = summaries.firstOrNull()?.profileHash
                 val roomMissingParts by remember(latestProfileHash) {
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "Relics" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val marketPlatinum = marketPrices.flatMap { listOf(marketKey(it.itemName) to it.platinum, marketKey(it.itemId) to it.platinum) }.toMap()
                                 Text("OWNED RELICS", style = MaterialTheme.typography.titleLarge)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia").forEach { era ->
@@ -206,7 +209,11 @@ class MainActivity : ComponentActivity() {
                                     items(relics.filter { it.count > 0 }, key = { "${it.era}-${it.code}-${it.refinement}" }) { relic ->
                                         ListItem(
                                             headlineContent = { Text("${relic.era} ${relic.code} • ${relic.refinement}") },
-                                            supportingContent = { Text("Owned: ${relic.count}") },
+                                            supportingContent = {
+                                                val catalogRelic = catalog?.relics?.firstOrNull { marketKey(it.name) == marketKey("${relic.era} ${relic.code}") }
+                                                val expectedValue = catalogRelic?.let { ValueEngine.expectedCatalogRelicValue(it, relic.refinement, marketPlatinum) } ?: 0.0
+                                                Text(if (expectedValue > 0.0) "Owned: ${relic.count} • Expected relic EV: ${"%.2f".format(expectedValue)}p" else "Owned: ${relic.count} • Market prices not cached")
+                                            },
                                             trailingContent = {
                                                 Row {
                                                     TextButton(onClick = { scope.launch { dao.putRelic(relic.copy(count = (relic.count - 1).coerceAtLeast(0))) } }) { Text("−") }
@@ -257,6 +264,7 @@ class MainActivity : ComponentActivity() {
                                 equipment = profileEquipment,
                                 ownedParts = owned,
                                 ownedRelics = relics,
+                                marketPrices = marketPrices,
                                 roomMissingParts = roomMissingParts,
                                 roomFarmMatches = roomFarmMatches,
                                 syncing = catalogSyncing,
@@ -307,3 +315,6 @@ class MainActivity : ComponentActivity() {
             .setPrimaryClip(ClipData.newPlainText("Warframe trade", value))
     }
 }
+
+private fun marketKey(value: String): String =
+    value.lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
