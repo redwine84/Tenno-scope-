@@ -21,4 +21,11 @@ class WarframePrimeCatalogTest {
         val catalog = WarframePrimeCatalog.parse("""{"roots":[],"parts":[],"relics":[]}""")
         assertEquals("Braton Prime Receiver", catalog.resolve("/Lotus/Types/Recipes/BratonPrimeReceiver"))
     }
+    @Test fun duplicateBaseRelicRowsAreCollapsedBeforeFarmMath() {
+        val json = """{"roots":[{"id":"set","name":"Ash Prime","category":"Warframes","parts":["part"]}],"parts":[{"id":"part","name":"Systems","ducats":15,"parents":["set"]}],"relics":[{"id":"duplicate-a","name":"Lith G12","vaulted":true,"rewards":[{"id":"part","name":"Ash Prime Systems","chance":2,"rarity":"Rare"}]},{"id":"duplicate-b","name":"Lith G12","vaulted":true,"rewards":[{"id":"part","name":"Ash Prime Systems","chance":2,"rarity":"Rare"}]}]}"""
+        val catalog = WarframePrimeCatalog.parse(json)
+        assertEquals(1, catalog.relics.size)
+        assertEquals("Lith G12", catalog.relics.single().name)
+    }
+
 }
