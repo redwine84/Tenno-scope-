@@ -28,7 +28,7 @@ interface TennoDao {
         ImportedProfileSummaryEntity::class, OwnedEquipmentEntity::class, MarketLinkSettingsEntity::class
     ],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class TennoDatabase : RoomDatabase() {
     abstract fun dao(): TennoDao
