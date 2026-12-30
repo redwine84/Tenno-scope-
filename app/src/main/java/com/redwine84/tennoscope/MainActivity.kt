@@ -127,9 +127,9 @@ class MainActivity : ComponentActivity() {
                             }
                             "Camera" -> CameraScannerScreen(
                                 dictionary = (owned.map { it.name } + RewardScanDictionary.items).distinct(),
-                                onMatches = { matches -> scope.launch {
+                                onMatches = { matches, frameHash -> scope.launch {
                                     RelicRewardPublisher.publish(this@MainActivity, matches)
-                                    val batch = scanBatch.stage(matches)
+                                    val batch = scanBatch.stage(matches, frameHash = frameHash)
                                     ScanBatchEventBus.publish(batch)
                                 } },
                                 modifier = Modifier.weight(1f)
