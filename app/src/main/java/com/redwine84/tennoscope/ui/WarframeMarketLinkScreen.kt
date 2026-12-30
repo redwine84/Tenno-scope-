@@ -41,6 +41,7 @@ fun WarframeMarketLinkScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var source by remember { mutableStateOf("user") }
+    var whisperDraft by remember { mutableStateOf<String?>(null) }
 
     fun refresh(request: suspend () -> List<MarketOrder>) {
         scope.launch {
@@ -124,12 +125,25 @@ fun WarframeMarketLinkScreen(
                         val whisper = buildVerifiedWhisper(order)
                         OutlinedButton(
                             enabled = whisper != null,
-                            onClick = { whisper?.let(context::copyText) }
+                            onClick = { whisper?.let { whisperDraft = it } }
                         ) { Text(if (whisper == null) "Whisper unavailable" else "Copy verified /w") }
                     }
                 }
             }
         }
+    }
+    whisperDraft?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { whisperDraft = null },
+            title = { Text("Verify exact whisper") },
+            text = { Text(draft) },
+            confirmButton = {
+                TextButton(onClick = { context.copyText(draft); whisperDraft = null }) { Text("Copy exact text") }
+            },
+            dismissButton = {
+                TextButton(onClick = { whisperDraft = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
