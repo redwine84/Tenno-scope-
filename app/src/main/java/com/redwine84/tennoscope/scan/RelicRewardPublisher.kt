@@ -2,24 +2,29 @@ package com.redwine84.tennoscope.scan
 
 import android.content.Context
 import com.redwine84.tennoscope.data.TennoDatabase
+import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import java.util.Locale
 
 object RelicRewardPublisher {
     suspend fun publish(context: Context, matches: List<Pair<String, Double>>) {
         val dao = TennoDatabase.get(context).dao()
-        val owned = dao.allOwned().associateBy { normalize(it.name) }
+        val catalog = runCatching { WarframePrimeCatalog.load(context) }.getOrNull()
+        val ownedRows = dao.allOwned()
+        val owned = ownedRows.flatMap { row -> listOf(normalize(row.name) to row, normalize(row.itemId) to row) }.toMap()
         val prices = dao.prices().associateBy { normalize(it.itemName) }
         val candidates = matches.map { (name, _) ->
             val key = normalize(name)
-            val ownedCount = owned[key]?.ownedCount ?: 0
-            val price = prices[key]
+            val part = catalog?.findPart(name)
+            val ownedRow = part?.let { owned[normalize(it.id)] } ?: owned[key]
+            val ownedCount = ownedRow?.ownedCount ?: 0
+            val price = prices[key] ?: part?.marketSlug?.let { slug -> prices[normalize(slug)] }
             RewardCandidate(
-                itemName = name,
+                itemName = part?.name ?: name,
                 ownedCount = ownedCount,
-                ducatValue = price?.ducats ?: 0,
+                ducatValue = part?.ducats ?: price?.ducats ?: 0,
                 marketPlatinum = price?.platinum,
-                missingSet = ownedCount == 0,
-                vaulted = VaultedPrimeCatalog.isVaulted(name)
+                missingSet = part != null && ownedCount == 0,
+                vaulted = part?.vaulted ?: VaultedPrimeCatalog.isVaulted(name)
             )
         }
         RelicRewardStore.publish(candidates)
