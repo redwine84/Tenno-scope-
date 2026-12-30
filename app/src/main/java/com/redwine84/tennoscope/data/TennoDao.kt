@@ -28,11 +28,15 @@ interface TennoDao {
     @Query("DELETE FROM prime_sets") suspend fun clearPrimeSets()
 
     @Transaction
-    suspend fun replacePrimeCatalog(sets: List<PrimeSetEntity>, parts: List<PrimeCatalogPartEntity>, rewards: List<PrimeCatalogRelicRewardEntity>) {
+    suspend fun replacePrimeCatalog(catalogSets: List<PrimeSetEntity>, parts: List<PrimeCatalogPartEntity>, rewards: List<PrimeCatalogRelicRewardEntity>) {
+        val existingPrices = sets().associate { it.setId to it.setPricePlat }
+        val mergedSets = catalogSets.map { incoming ->
+            incoming.copy(setPricePlat = existingPrices[incoming.setId] ?: incoming.setPricePlat)
+        }
         clearPrimeSets()
         clearCatalogParts()
         clearCatalogRelicRewards()
-        if (sets.isNotEmpty()) putSets(sets)
+        if (mergedSets.isNotEmpty()) putSets(mergedSets)
         if (parts.isNotEmpty()) putCatalogParts(parts)
         if (rewards.isNotEmpty()) putCatalogRelicRewards(rewards)
     }
