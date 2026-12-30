@@ -21,6 +21,7 @@ fun FarmScreen(
     ownedParts: List<OwnedPartEntity>,
     ownedRelics: List<RelicEntity>,
     syncing: Boolean,
+    syncMessage: String?,
     onSync: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -44,6 +45,7 @@ fun FarmScreen(
             }
             Button(onClick = onSync, enabled = !syncing && catalog != null) { Text(if (syncing) "Syncing…" else "Sync WFCD") }
         }
+        syncMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
         if (catalog == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("The bundled Prime catalogue is being loaded.")
