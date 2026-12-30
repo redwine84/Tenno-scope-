@@ -28,3 +28,9 @@ object ScanBatchReview {
         }.filter { it.itemId.isNotBlank() }
     fun clearSelection(rows: List<ScanReviewRow>) = rows.map { it.copy(selected = false) }
 }
+
+object ScanBatchEventBus {
+    private val events = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val batchIds = events
+    fun publish(batchId: String) { events.tryEmit(batchId) }
+}
