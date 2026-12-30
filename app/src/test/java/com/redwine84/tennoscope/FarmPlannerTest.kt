@@ -32,6 +32,15 @@ class FarmPlannerTest {
         assertEquals("Ash Prime Systems", ranked.first().missingParts.single().partName)
     }
 
+
+    @Test fun ownedPrimeBuildMarksItsPartsComplete() {
+        val set = CatalogPrimeSet("root-path", "Ash Prime", "Warframes", listOf(
+            CatalogPrimePart("part-a", "Ash Prime Blueprint", 45, "root-path", false, null),
+            CatalogPrimePart("part-b", "Ash Prime Systems", 15, "root-path", false, null)
+        ), false)
+        assertTrue(FarmPlanner.rank(listOf(set), mapOf("root-path" to 1), emptyList(), emptyList()).isEmpty())
+    }
+
     @Test fun completeSetsAreExcludedAndMissingVaultedPartIsNotFarmableWithoutRelic() {
         val set = CatalogPrimeSet("a", "Ash Prime", "Warframes", listOf(
             CatalogPrimePart("a1", "Ash Prime Blueprint", 45, "a", true, null)
