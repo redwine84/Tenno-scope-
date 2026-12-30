@@ -20,7 +20,7 @@ data class AutoScanEntity(
     val quantity: Int,
     val status: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val refinement: String = "intact",
+    @androidx.room.ColumnInfo(defaultValue = "'intact'") val refinement: String = "intact",
     val frameHash: String? = null,
-    val duplicateFrame: Boolean = false
+    @androidx.room.ColumnInfo(defaultValue = "0") val duplicateFrame: Boolean = false
 )
