@@ -138,7 +138,13 @@ class MainActivity : ComponentActivity() {
                                     items(owned) { part ->
                                         ListItem(
                                             headlineContent = { Text(catalog?.resolve(part.itemId, part.name) ?: part.name) },
-                                            supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${catalog?.findPart(part.itemId)?.ducats ?: part.ducats}") }
+                                            supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${catalog?.findPart(part.itemId)?.ducats ?: part.ducats}") },
+                                            trailingContent = {
+                                                Row {
+                                                    TextButton(onClick = { scope.launch { dao.putOwned(part.copy(ownedCount = (part.ownedCount - 1).coerceAtLeast(0))) } }) { Text("−") }
+                                                    TextButton(onClick = { scope.launch { dao.putOwned(part.copy(ownedCount = part.ownedCount + 1)) } }) { Text("+") }
+                                                }
+                                            }
                                         )
                                     }
                                     if (profileEquipment.isNotEmpty()) item {
