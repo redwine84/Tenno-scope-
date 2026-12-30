@@ -55,6 +55,8 @@ fun CameraScannerScreen(
     var denied by rememberSaveable { mutableStateOf(false) }
     var roiWidth by rememberSaveable { mutableFloatStateOf(.78f) }
     var roiHeight by rememberSaveable { mutableFloatStateOf(.34f) }
+    var roiCenterX by rememberSaveable { mutableFloatStateOf(.5f) }
+    var roiCenterY by rememberSaveable { mutableFloatStateOf(.5f) }
     var focusLocked by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         granted = allowed
@@ -79,8 +81,8 @@ fun CameraScannerScreen(
         } else {
             CameraPreviewAnalyzer(
                 context = context, dictionary = dictionary, onMatches = onMatches,
-                roiWidth = roiWidth, roiHeight = roiHeight, focusLocked = focusLocked,
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                roiWidth = roiWidth, roiHeight = roiHeight, roiCenterX = roiCenterX, roiCenterY = roiCenterY,
+                focusLocked = focusLocked, modifier = Modifier.fillMaxWidth().weight(1f)
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Focus lock", style = MaterialTheme.typography.labelLarge)
@@ -91,6 +93,10 @@ fun CameraScannerScreen(
             Slider(value = roiWidth, onValueChange = { roiWidth = it }, valueRange = .35f..1f)
             Text("ROI height ${(roiHeight * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             Slider(value = roiHeight, onValueChange = { roiHeight = it }, valueRange = .15f..0.8f)
+            Text("ROI horizontal position ${(roiCenterX * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Slider(value = roiCenterX, onValueChange = { roiCenterX = it }, valueRange = .05f..0.95f)
+            Text("ROI vertical position ${(roiCenterY * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Slider(value = roiCenterY, onValueChange = { roiCenterY = it }, valueRange = .05f..0.95f)
         }
     }
 }
@@ -103,6 +109,8 @@ private fun CameraPreviewAnalyzer(
     onMatches: (List<Pair<String, Double>>, String) -> Unit,
     roiWidth: Float,
     roiHeight: Float,
+    roiCenterX: Float,
+    roiCenterY: Float,
     focusLocked: Boolean,
     modifier: Modifier
 ) {
@@ -116,6 +124,8 @@ private fun CameraPreviewAnalyzer(
     val latestOnMatches by rememberUpdatedState(onMatches)
     val latestRoiWidth by rememberUpdatedState(roiWidth)
     val latestRoiHeight by rememberUpdatedState(roiHeight)
+    val latestRoiCenterX by rememberUpdatedState(roiCenterX)
+    val latestRoiCenterY by rememberUpdatedState(roiCenterY)
     val latestFocusLocked by rememberUpdatedState(focusLocked)
     DisposableEffect(Unit) {
         onDispose {
@@ -160,8 +170,8 @@ private fun CameraPreviewAnalyzer(
                             .addOnSuccessListener { result ->
                                 val width = latestRoiWidth
                                 val height = latestRoiHeight
-                                val left = (1f - width) / 2f
-                                val top = (1f - height) / 2f
+                                val left = (latestRoiCenterX - width / 2f).coerceIn(0f, 1f - width)
+                                val top = (latestRoiCenterY - height / 2f).coerceIn(0f, 1f - height)
                                 val matches = result.textBlocks.filter { block ->
                                     val bounds = block.boundingBox ?: return@filter false
                                     val x = bounds.centerX().toFloat() / imageWidth.coerceAtLeast(1)
@@ -195,8 +205,8 @@ private fun CameraPreviewAnalyzer(
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width * latestRoiWidth
             val h = size.height * latestRoiHeight
-            val left = (size.width - w) / 2f
-            val top = (size.height - h) / 2f
+            val left = ((latestRoiCenterX - latestRoiWidth / 2f).coerceIn(0f, 1f - latestRoiWidth)) * size.width
+            val top = ((latestRoiCenterY - latestRoiHeight / 2f).coerceIn(0f, 1f - latestRoiHeight)) * size.height
             drawRoundRect(Color(0xFFB7F36B), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(18f), style = Stroke(3f))
             drawRect(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width, top))
             drawRect(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, top + h), androidx.compose.ui.geometry.Size(size.width, size.height - top - h))
