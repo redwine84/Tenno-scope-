@@ -90,7 +90,7 @@ fun CameraScannerScreen(
                 Text(if (focusLocked) "AF/AE held" else "Tap to focus", style = MaterialTheme.typography.bodySmall)
             }
             Text("ROI width ${(roiWidth * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-            Slider(value = roiWidth, onValueChange = { roiWidth = it; roiCenterX = roiCenterX.coerceIn(it / 2f, 1f - it / 2f) }, valueRange = .35f..1f)
+            Slider(value = roiWidth, onValueChange = { roiWidth = it; roiCenterX = roiCenterX.coerceIn(it / 2f, 1f - it / 2f) }, valueRange = .35f..0.95f)
             Text("ROI height ${(roiHeight * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             Slider(value = roiHeight, onValueChange = { roiHeight = it; roiCenterY = roiCenterY.coerceIn(it / 2f, 1f - it / 2f) }, valueRange = .15f..0.8f)
             Text("ROI horizontal position ${(roiCenterX * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
