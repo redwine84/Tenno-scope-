@@ -88,6 +88,7 @@ interface TennoDao {
     @Query("SELECT * FROM market_response_cache WHERE cacheKey = :key LIMIT 1") suspend fun marketCache(key: String): MarketResponseCacheEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putMarketCache(item: MarketResponseCacheEntity)
     @Query("DELETE FROM market_response_cache WHERE cacheKey = :key") suspend fun deleteMarketCache(key: String)
+    @Query("DELETE FROM market_response_cache WHERE updatedAt < :before") suspend fun pruneMarketCache(before: Long)
 
     @Transaction
     suspend fun confirmSelected(batch: String, selected: List<ScanConfirmation>) {
