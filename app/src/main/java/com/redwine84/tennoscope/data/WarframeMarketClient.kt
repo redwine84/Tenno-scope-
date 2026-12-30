@@ -49,6 +49,7 @@ fun buildVerifiedWhisper(order: MarketOrder): String? {
     val seller = order.seller.trim()
     val item = order.itemName.trim().takeIf { it.isNotBlank() && !it.equals("null", true) } ?: return null
     if (!seller.matches(Regex("[\\p{L}\\p{N}_ -]{1,32}"))) return null
+    if (!order.status.equals("ingame", true) && !order.status.equals("online", true)) return null
     if (!order.platinum.isFinite() || order.platinum <= 0.0) return null
     if (!order.orderType.equals("sell", true) && !order.orderType.equals("buy", true)) return null
     val safeItem = item.replace(Regex("[\\r\\n\\[\\]]"), " ").replace(Regex("\\s+"), " ").trim()
