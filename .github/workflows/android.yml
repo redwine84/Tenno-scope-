@@ -28,3 +28,8 @@ jobs:
           name: tenno-scope-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schema-export
+          path: app/schemas/**/*.json
+          if-no-files-found: error
