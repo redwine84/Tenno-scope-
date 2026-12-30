@@ -11,6 +11,15 @@ class ValueEngineTest {
   assertEquals(25.0, ValueEngine.expectedRelicValue(rewards,"radiant"),0.0001)
  }
 
+
+ @Test fun catalogRelicExpectedValueUsesRefinementAndCachedMarketPrice() {
+  val relic = com.redwine84.tennoscope.data.CatalogRelic(
+   "r1", "Axi A1", "Axi", false,
+   listOf(com.redwine84.tennoscope.data.CatalogReward("part", "Ash Prime Systems", 2.0, "Rare", "ash_prime_systems"))
+  )
+  assertEquals(10.0, ValueEngine.expectedCatalogRelicValue(relic, "radiant", mapOf("ash prime systems" to 100.0)), 0.001)
+ }
+
  @Test fun catalogResolvesHumanNamesDucatsAndMissingPrimeSetValue() {
   val catalog = WarframePrimeCatalog.parse("""{"roots":[{"id":"root","name":"Ash Prime","category":"Warframes","parts":["part-a","part-b"]}],"parts":[{"id":"part-a","name":"Blueprint","ducats":45,"parents":["root"]},{"id":"part-b","name":"Systems","ducats":15,"parents":["root"]}],"relics":[]}""")
   val reward = ValueEngine.catalogReward("part-b", catalog, mapOf("ash prime systems" to 8.0))!!
