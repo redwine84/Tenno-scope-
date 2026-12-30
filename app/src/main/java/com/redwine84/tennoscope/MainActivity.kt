@@ -89,7 +89,15 @@ class MainActivity : ComponentActivity() {
                     catalog = runCatching { WarframePrimeCatalog.load(this@MainActivity) }.getOrNull()
                 }
                 LaunchedEffect(catalog) {
-                    catalog?.let { dao.replacePrimeCatalog(it.roomSets(), it.roomParts(), it.roomRewards()) }
+                    catalog?.let { loaded ->
+                        val prefs = getSharedPreferences("tenno_catalog", MODE_PRIVATE)
+                        if (prefs.getString("source", null) != loaded.sourceDate) {
+                            runCatching {
+                                dao.replacePrimeCatalog(loaded.roomSets(), loaded.roomParts(), loaded.roomRewards())
+                                prefs.edit().putString("source", loaded.sourceDate).apply()
+                            }.onFailure { catalogMessage = "Local catalog database update failed: ${it.message}" }
+                        }
+                    }
                 }
                 LaunchedEffect(latestProfileHash) {
                     if (latestProfileHash == null) profileEquipment = emptyList()
