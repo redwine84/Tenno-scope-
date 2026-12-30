@@ -58,7 +58,10 @@ fun ProfileImportScreen(dao: ProfileImportDao, catalog: WarframePrimeCatalog? = 
                     }
                     Text("SHA-256: ${profile.summary.profileHash.take(20)}…", style = MaterialTheme.typography.bodySmall)
                     Button(enabled = !saved, onClick = { scope.launch {
-                        runCatching { dao.commitProfile(profile.summary, profile.equipment) }
+                        val resolvedEquipment = profile.equipment.map { item ->
+                            item.copy(displayName = catalog?.resolve(item.uniqueName, item.displayName) ?: item.displayName)
+                        }
+                        runCatching { dao.commitProfile(profile.summary, resolvedEquipment) }
                             .onSuccess { saved = true; error = null }
                             .onFailure { error = it.message ?: "Room import failed." }
                     } }) { Text(if (saved) "Saved to local profile history" else "Commit to Room") }
