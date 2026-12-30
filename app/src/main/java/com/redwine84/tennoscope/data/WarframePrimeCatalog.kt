@@ -119,13 +119,20 @@ data class WarframePrimeCatalog(
         private const val CACHE_FILE = "warframe_prime_catalog_cache.json"
         private const val DROP_TABLE_URL = "https://raw.githubusercontent.com/WFCD/warframe-drop-data/main/data/all.json"
         private const val COMPONENTS_URL = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Components.json"
+        @Volatile private var memoryCatalog: WarframePrimeCatalog? = null
+        @Volatile private var memoryCatalogModified: Long = Long.MIN_VALUE
         private val client = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
 
         suspend fun load(context: Context): WarframePrimeCatalog = withContext(Dispatchers.IO) {
             val cached = File(context.filesDir, CACHE_FILE)
+            val modified = if (cached.exists()) cached.lastModified() else -1L
+            memoryCatalog?.takeIf { memoryCatalogModified == modified }?.let { return@withContext it }
             val json = if (cached.exists() && cached.length() > 0L) cached.readText()
             else context.assets.open("warframe_prime_catalog.json").bufferedReader().use { it.readText() }
-            parse(json)
+            parse(json).also {
+                memoryCatalog = it
+                memoryCatalogModified = modified
+            }
         }
 
         suspend fun syncDropTables(context: Context): Result<Int> = withContext(Dispatchers.IO) {
@@ -223,6 +230,8 @@ data class WarframePrimeCatalog(
                     file.writeText(temp.readText())
                     temp.delete()
                 }
+                memoryCatalog = updated
+                memoryCatalogModified = file.lastModified()
                 updatedRelics.size
             }
         }
