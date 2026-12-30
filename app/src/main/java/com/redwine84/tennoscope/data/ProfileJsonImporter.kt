@@ -29,14 +29,18 @@ class ProfileJsonImporter {
         for (index in 0 until rows.length()) {
             val obj = rows.optJSONObject(index) ?: continue
             val unique = firstString(obj, "uniqueName", "unique_name", "itemPath", "ItemPath", "itemType", "ItemType", "type")
-                ?: firstString(obj.optJSONObject("XPInfo") ?: JSONObject(), "itemPath", "ItemPath", "uniqueName")
+                ?: firstString(obj.optJSONObject("XPInfo") ?: JSONObject(), "itemPath", "ItemPath", "uniqueName", "ItemType", "itemType")
                 ?: continue
             if (!unique.startsWith("/")) continue
             val name = firstString(obj, "displayName", "name", "itemName", "Name") ?: unique.substringAfterLast('/')
             val itemType = firstString(obj, "type", "itemType", "ItemType", "category") ?: "Unknown"
             val xpInfo = obj.optJSONObject("XPInfo") ?: obj.optJSONObject("xpInfo") ?: JSONObject()
+            val xpInfoArray = obj.optJSONArray("XPInfo") ?: obj.optJSONArray("xpInfo")
+            val arrayRank = xpInfoArray?.let { array ->
+                (0 until array.length()).mapNotNull { row -> array.optJSONObject(row)?.let { firstInt(it, "rank", "level", "xpRank", "Rank") } }.maxOrNull()
+            }
             val rank = (firstInt(obj, "rank", "level", "xpLevel", "modRank")
-                ?: firstInt(xpInfo, "rank", "level", "xpRank", "Rank") ?: 0).coerceAtLeast(0)
+                ?: firstInt(xpInfo, "rank", "level", "xpRank", "Rank") ?: arrayRank ?: 0).coerceAtLeast(0)
             val count = (firstInt(obj, "count", "quantity", "itemCount") ?: 1).coerceAtLeast(1)
             val key = unique.trim().lowercase(Locale.ROOT)
             val incoming = OwnedEquipmentEntity(hash, unique.trim(), name, itemType, rank, count)
