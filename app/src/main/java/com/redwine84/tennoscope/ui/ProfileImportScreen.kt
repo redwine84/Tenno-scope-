@@ -15,12 +15,13 @@ import androidx.compose.ui.unit.dp
 import com.redwine84.tennoscope.data.ParsedProfile
 import com.redwine84.tennoscope.data.ProfileImportDao
 import com.redwine84.tennoscope.data.ProfileJsonImporter
+import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileImportScreen(dao: ProfileImportDao, modifier: Modifier = Modifier) {
+fun ProfileImportScreen(dao: ProfileImportDao, catalog: WarframePrimeCatalog? = null, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var json by remember { mutableStateOf("") }
@@ -51,6 +52,10 @@ fun ProfileImportScreen(dao: ProfileImportDao, modifier: Modifier = Modifier) {
                     Text("Mastery Rank: ${profile.summary.masteryRank}")
                     Text("Mastery XP: ${profile.summary.masteryXp}")
                     Text("Equipment records: ${profile.equipment.size}")
+                    Text("Resolved Prime equipment preview", style = MaterialTheme.typography.titleSmall)
+                    profile.equipment.take(8).forEach { item ->
+                        Text(catalog?.resolve(item.uniqueName, item.displayName) ?: item.displayName, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("SHA-256: ${profile.summary.profileHash.take(20)}…", style = MaterialTheme.typography.bodySmall)
                     Button(enabled = !saved, onClick = { scope.launch {
                         runCatching { dao.commitProfile(profile.summary, profile.equipment) }
