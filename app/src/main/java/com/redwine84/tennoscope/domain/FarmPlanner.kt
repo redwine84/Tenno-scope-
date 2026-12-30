@@ -25,13 +25,13 @@ object FarmPlanner {
     ): List<FarmPriority> {
         val owned = ownedCounts.entries.associate { normalize(it.key) to it.value.coerceAtLeast(0) }
         val relicStacks = ownedRelics.filter { it.count > 0 }.associateBy { normalize(it.name) }
-        val relicByName = relicCatalog.associateBy { normalize(it.name) }
         return sets.mapNotNull { set ->
-            val missing = set.parts.filter { part ->
+            val ownsBuiltSet = (owned[normalize(set.id)] ?: owned[normalize(set.name)] ?: 0) > 0
+            val missing = if (ownsBuiltSet) emptyList() else set.parts.filter { part ->
                 (owned[normalize(part.id)] ?: owned[normalize(part.name)] ?: 0) <= 0
             }.map { part ->
                 val sources = relicCatalog.filter { relic ->
-                    val stack = relicStacks[normalize(relic.name)] ?: return@filter false
+                    if (relicStacks[normalize(relic.name)] == null) return@filter false
                     relic.rewards.any { it.itemId.equals(part.id, true) || normalize(it.itemName) == normalize(part.name) }
                 }
                 val ownedSources = sources.mapNotNull { relic ->
