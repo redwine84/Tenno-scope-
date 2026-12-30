@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
                                         catalogMessage = "Syncing WFCD relic drop tables…"
                                         val result = WarframePrimeCatalog.syncDropTables(this@MainActivity)
                                         catalog = runCatching { WarframePrimeCatalog.load(this@MainActivity) }.getOrNull()
-                                        catalogMessage = result.fold({ "Updated $it relic entries." }, { it.message ?: "Sync failed; offline catalogue retained." })
+                                        catalogMessage = result.fold({ "Updated $it relics, Prime part names, Ducats and vault status." }, { it.message ?: "Sync failed; offline catalogue retained." })
                                         catalogSyncing = false
                                     }
                                 },
