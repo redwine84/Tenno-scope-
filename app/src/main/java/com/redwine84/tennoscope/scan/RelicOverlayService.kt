@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -72,15 +71,18 @@ class RelicOverlayService : Service(), LifecycleOwner {
         val view = ComposeView(this)
         ViewTreeLifecycleOwner.set(view, this)
         overlay = view
-        locked = prefs.getBoolean("locked", true)
+        locked = true
+        prefs.edit().putBoolean("locked", true).apply()
         val density = resources.displayMetrics.density
+        val displayWidth = resources.displayMetrics.widthPixels
+        val displayHeight = resources.displayMetrics.heightPixels
         params = WindowManager.LayoutParams(
             (320 * density).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, baseFlags(), PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("x", 24)
-            y = prefs.getInt("y", 180)
+            x = prefs.getInt("x", 24).coerceIn(0, (displayWidth - (320 * density).toInt()).coerceAtLeast(0))
+            y = prefs.getInt("y", 180).coerceIn(0, (displayHeight - (200 * density).toInt()).coerceAtLeast(0))
         }
         view.setContent {
             val slots by RelicRewardStore.slots.collectAsState()
