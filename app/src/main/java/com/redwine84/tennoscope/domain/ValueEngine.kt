@@ -27,10 +27,11 @@ object ValueEngine {
     }
 
     fun expectedCatalogRelicValue(relic: CatalogRelic, refinement: String, marketPlatinum: Map<String, Double>): Double {
+        val prices = marketPlatinum.entries.associate { normalize(it.key) to it.value }
         return relic.rewards.sumOf { reward ->
             val chance = effectiveDropChance(reward.chance, reward.rarity, refinement)
-            val price = marketPlatinum[normalize(reward.marketSlug.orEmpty())]
-                ?: marketPlatinum[normalize(reward.itemName)]
+            val price = prices[normalize(reward.marketSlug.orEmpty())]
+                ?: prices[normalize(reward.itemName)]
                 ?: 0.0
             price * chance / 100.0
         }
@@ -61,20 +62,22 @@ object ValueEngine {
 
     fun catalogReward(uniqueNameOrDisplayName: String, catalog: WarframePrimeCatalog, marketPlatinum: Map<String, Double> = emptyMap()): Reward? {
         val part = catalog.findPart(uniqueNameOrDisplayName) ?: return null
-        val platinum = marketPlatinum[normalize(part.marketSlug.orEmpty())]
-            ?: marketPlatinum[normalize(part.name)]
+        val prices = marketPlatinum.entries.associate { normalize(it.key) to it.value }
+        val platinum = prices[normalize(part.marketSlug.orEmpty())]
+            ?: prices[normalize(part.name)]
             ?: 0.0
         return Reward(part.name, platinum, part.ducats)
     }
 
     fun missingPrimeSet(set: CatalogPrimeSet, owned: Map<String, Int>, marketPlatinum: Map<String, Double>): SetResult {
+        val prices = marketPlatinum.entries.associate { normalize(it.key) to it.value }
         val parts = set.parts.map { part ->
-            val platinum = marketPlatinum[normalize(part.marketSlug.orEmpty())]
-                ?: marketPlatinum[normalize(part.name)]
+            val platinum = prices[normalize(part.marketSlug.orEmpty())]
+                ?: prices[normalize(part.name)]
                 ?: 0.0
             SetPart(part.id, part.name, platinum)
         }
-        val setPrice = marketPlatinum[normalize(set.name)] ?: 0.0
+        val setPrice = prices[normalize(set.name)] ?: prices[normalize(set.name + " Set")] ?: 0.0
         return missingSet(parts, owned, setPrice, set.name)
     }
 
