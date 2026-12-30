@@ -38,8 +38,6 @@ import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
 import com.redwine84.tennoscope.ui.FarmScreen
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
