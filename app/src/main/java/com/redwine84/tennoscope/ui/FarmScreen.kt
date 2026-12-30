@@ -72,8 +72,10 @@ fun FarmScreen(
                             }
                             Text("${priority.missingParts.size} missing • ${priority.obtainableMissingCount} targetable from owned relics • ${priority.ownedRelicCount} relics", style = MaterialTheme.typography.labelMedium)
                             val set = catalog?.sets?.firstOrNull { it.name == priority.setName }
-                            val setValue = set?.let { ValueEngine.missingPrimeSet(it, counts, marketPlatinum) }
-                            val setPrice = marketPlatinum[normalize(priority.setName)] ?: 0.0
+                            val setPrice = marketPlatinum[normalize(priority.setName)]
+                                ?: marketPlatinum[normalize("${priority.setName} Set")] ?: 0.0
+                            val valuationPrices = marketPlatinum + (normalize(priority.setName) to setPrice)
+                            val setValue = set?.let { ValueEngine.missingPrimeSet(it, counts, valuationPrices) }
                             if (setPrice > 0.0 && setValue != null) {
                                 Text("Market set ${"%.1f".format(setPrice)}p • owned parts ${"%.1f".format(setValue.ownedPartValue)}p • estimated margin ${"%.1f".format(setValue.setBonusProfit)}p", style = MaterialTheme.typography.bodySmall)
                             } else {
