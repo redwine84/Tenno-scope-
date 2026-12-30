@@ -33,6 +33,7 @@ import com.redwine84.tennoscope.scan.ScreenCaptureService
 import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
