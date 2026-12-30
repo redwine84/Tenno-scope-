@@ -210,7 +210,7 @@ data class WarframePrimeCatalog(
                     }
                     val setVaulted = when {
                         updatedParts.isNotEmpty() && updatedParts.all { it.vaulted == true } -> true
-                        updatedParts.any { it.vaulted == false } -> false
+                        updatedParts.isNotEmpty() && updatedParts.all { it.vaulted == false } -> false
                         else -> null
                     }
                     set.copy(parts = updatedParts, vaulted = setVaulted)
