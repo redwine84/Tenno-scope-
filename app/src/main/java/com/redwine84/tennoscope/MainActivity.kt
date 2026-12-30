@@ -29,7 +29,6 @@ import com.redwine84.tennoscope.scan.RewardScanDictionary
 import com.redwine84.tennoscope.scan.ScanBatch
 import com.redwine84.tennoscope.scan.ScanBatchEventBus
 import com.redwine84.tennoscope.scan.ScanBatchReviewSheet
-import com.redwine84.tennoscope.scan.ScanCaptureService
 import com.redwine84.tennoscope.scan.ScreenCaptureService
 import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
