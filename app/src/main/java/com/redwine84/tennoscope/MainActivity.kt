@@ -126,7 +126,21 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("Add part") }
                                 LazyColumn(Modifier.weight(1f)) {
-                                    items(owned) { part -> ListItem(headlineContent = { Text(catalog?.resolve(part.itemId, part.name) ?: part.name) }, supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${catalog?.findPart(part.itemId)?.ducats ?: part.ducats}") }) }
+                                    items(owned) { part ->
+                                        ListItem(
+                                            headlineContent = { Text(catalog?.resolve(part.itemId, part.name) ?: part.name) },
+                                            supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${catalog?.findPart(part.itemId)?.ducats ?: part.ducats}") }
+                                        )
+                                    }
+                                    if (profileEquipment.isNotEmpty()) item {
+                                        Text("IMPORTED PROFILE EQUIPMENT", style = MaterialTheme.typography.titleSmall)
+                                    }
+                                    items(profileEquipment.take(50), key = { it.uniqueName }) { item ->
+                                        ListItem(
+                                            headlineContent = { Text(catalog?.resolve(item.uniqueName, item.displayName) ?: item.displayName) },
+                                            supportingContent = { Text("Rank ${item.rank} • Count ${item.count} • ${item.itemType}") }
+                                        )
+                                    }
                                 }
                             }
                             "Relics" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,7 +191,7 @@ class MainActivity : ComponentActivity() {
                                 Text(if (overlayLocked) "Locked: touches pass through the overlay." else "Unlocked: drag to reposition and adjust size.", style = MaterialTheme.typography.bodySmall)
                             }
                             "Camera" -> CameraScannerScreen(
-                                dictionary = (owned.map { it.name } + RewardScanDictionary.items).distinct(),
+                                dictionary = (catalog?.scanNames.orEmpty() + owned.map { it.name } + RewardScanDictionary.items).distinct(),
                                 onMatches = { matches, frameHash -> scope.launch {
                                     RelicRewardPublisher.publish(this@MainActivity, matches)
                                     val batch = scanBatch.stage(matches, frameHash = frameHash)
