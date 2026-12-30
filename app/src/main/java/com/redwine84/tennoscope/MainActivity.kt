@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 OutlinedButton(onClick = { stopService(Intent(this@MainActivity, ScreenCaptureService::class.java)) }) { Text("Stop screen capture") }
                                 Divider()
                                 Text("Floating reward overlay", style = MaterialTheme.typography.titleMedium)
+                                Text("Android opens Special app access for Display over other apps. Enable it only if you want the 4-slot panel above Warframe; when locked, the panel passes touches through.")
                                 Button(onClick = {
                                     if (RelicOverlayController.hasPermission(this@MainActivity)) RelicOverlayController.start(this@MainActivity)
                                     else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
