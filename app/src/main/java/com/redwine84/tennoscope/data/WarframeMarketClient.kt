@@ -95,7 +95,13 @@ class WarframeMarketClient(
             }
             val request = Request.Builder().url(baseUrl.trimEnd('/') + path)
                 .header("Platform", normalizedPlatform).header("Language", "en").get().build()
-            client.newCall(request).execute().use { response ->
+            val response = try {
+                client.newCall(request).execute()
+            } catch (error: IOException) {
+                cachedOrders()?.let { return@withContext it }
+                throw error
+            }
+            response.use { response ->
                 if (!response.isSuccessful) {
                     if (response.code == 429 || response.code in 500..599) {
                         val attempt = (failures[key] ?: 0) + 1
