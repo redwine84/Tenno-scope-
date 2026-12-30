@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.core.app.NotificationCompat
 
 class RelicOverlayService : Service(), LifecycleOwner {
@@ -69,7 +69,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
 
     private fun attachOverlay() {
         val view = ComposeView(this)
-        ViewTreeLifecycleOwner.set(view, this)
+        view.setViewTreeLifecycleOwner(this)
         overlay = view
         locked = true
         prefs.edit().putBoolean("locked", true).apply()
