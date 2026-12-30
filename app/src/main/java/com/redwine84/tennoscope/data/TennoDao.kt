@@ -25,6 +25,7 @@ interface TennoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCatalogRelicRewards(items: List<PrimeCatalogRelicRewardEntity>)
     @Query("DELETE FROM prime_catalog_parts") suspend fun clearCatalogParts()
     @Query("DELETE FROM prime_catalog_relic_rewards") suspend fun clearCatalogRelicRewards()
+    @Query("SELECT COUNT(*) FROM prime_catalog_parts") suspend fun catalogPartCount(): Int
     @Query("DELETE FROM prime_sets") suspend fun clearPrimeSets()
 
     @Transaction
