@@ -16,11 +16,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.redwine84.tennoscope.data.AutoScanEntity
 import com.redwine84.tennoscope.data.OwnedPartEntity
+import com.redwine84.tennoscope.data.OwnedEquipmentEntity
+import com.redwine84.tennoscope.data.RelicEntity
+import com.redwine84.tennoscope.data.WarframePrimeCatalog
 import com.redwine84.tennoscope.data.TennoDatabase
 import com.redwine84.tennoscope.scan.CameraScannerScreen
 import com.redwine84.tennoscope.scan.RelicOverlayController
@@ -32,7 +36,10 @@ import com.redwine84.tennoscope.scan.ScanBatchReviewSheet
 import com.redwine84.tennoscope.scan.ScreenCaptureService
 import com.redwine84.tennoscope.ui.ProfileImportScreen
 import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
+import com.redwine84.tennoscope.ui.FarmScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
@@ -54,15 +61,33 @@ class MainActivity : ComponentActivity() {
         val profileDao = database.profileImportDao()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                var tab by remember { mutableStateOf("Inventory") }
-                var name by remember { mutableStateOf("") }
-                var count by remember { mutableStateOf("1") }
+                var tab by rememberSaveable { mutableStateOf("Inventory") }
+                var name by rememberSaveable { mutableStateOf("") }
+                var count by rememberSaveable { mutableStateOf("1") }
                 var pendingReview by remember { mutableStateOf<List<AutoScanEntity>>(emptyList()) }
                 var pendingBatch by remember { mutableStateOf<String?>(null) }
-                var overlayLocked by remember { mutableStateOf(true) }
+                var overlayLocked by rememberSaveable { mutableStateOf(true) }
+                var relicCode by rememberSaveable { mutableStateOf("") }
+                var relicEra by rememberSaveable { mutableStateOf("Axi") }
+                var relicRefinement by rememberSaveable { mutableStateOf("intact") }
+                var relicCount by rememberSaveable { mutableStateOf("1") }
+                var catalog by remember { mutableStateOf<WarframePrimeCatalog?>(null) }
+                var catalogSyncing by remember { mutableStateOf(false) }
+                var catalogMessage by remember { mutableStateOf<String?>(null) }
+                var profileEquipment by remember { mutableStateOf<List<OwnedEquipmentEntity>>(emptyList()) }
                 val scope = rememberCoroutineScope()
                 val scanBatch = remember { ScanBatch(dao) }
                 val owned by dao.ownedParts().collectAsState(initial = emptyList())
+                val relics by dao.relics().collectAsState(initial = emptyList())
+                val summaries by profileDao.summaries().collectAsState(initial = emptyList())
+                val latestProfileHash = summaries.firstOrNull()?.profileHash
+                LaunchedEffect(Unit) {
+                    catalog = runCatching { WarframePrimeCatalog.load(this@MainActivity) }.getOrNull()
+                }
+                LaunchedEffect(latestProfileHash) {
+                    if (latestProfileHash == null) profileEquipment = emptyList()
+                    else profileDao.equipment(latestProfileHash).collect { profileEquipment = it }
+                }
                 LaunchedEffect(Unit) {
                     launch {
                         dao.history().collect { history ->
@@ -101,10 +126,35 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("Add part") }
                                 LazyColumn(Modifier.weight(1f)) {
-                                    items(owned) { part -> ListItem(headlineContent = { Text(part.name) }, supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${part.ducats}") }) }
+                                    items(owned) { part -> ListItem(headlineContent = { Text(catalog?.resolve(part.itemId, part.name) ?: part.name) }, supportingContent = { Text("Owned: ${part.ownedCount} • Ducats: ${catalog?.findPart(part.itemId)?.ducats ?: part.ducats}") }) }
                                 }
                             }
-                            "Relics" -> Text("Relic catalogue and refinement valuation. Camera and screen scanners feed the same four-slot reward overlay.")
+                            "Relics" -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("OWNED RELICS", style = MaterialTheme.typography.titleLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia").forEach { era ->
+                                        FilterChip(selected = relicEra == era, onClick = { relicEra = era }, label = { Text(era) })
+                                    }
+                                }
+                                OutlinedTextField(relicCode, { relicCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() } }, label = { Text("Relic code (e.g. A1)") }, singleLine = true)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("intact", "exceptional", "flawless", "radiant").forEach { refinement ->
+                                        FilterChip(selected = relicRefinement == refinement, onClick = { relicRefinement = refinement }, label = { Text(refinement.replaceFirstChar { it.uppercase() }) })
+                                    }
+                                }
+                                OutlinedTextField(relicCount, { relicCount = it.filter(Char::isDigit) }, label = { Text("Quantity") }, singleLine = true)
+                                Button(enabled = relicCode.isNotBlank() && (relicCount.toIntOrNull() ?: 0) > 0, onClick = {
+                                    scope.launch {
+                                        dao.putRelic(RelicEntity(relicCode.trim(), relicEra, relicRefinement, relicCount.toIntOrNull() ?: 1))
+                                        relicCode = ""
+                                    }
+                                }) { Text("Add owned relic") }
+                                LazyColumn(Modifier.weight(1f)) {
+                                    items(relics, key = { "${it.era}-${it.code}-${it.refinement}" }) { relic ->
+                                        ListItem(headlineContent = { Text("${relic.era} ${relic.code} • ${relic.refinement}") }, supportingContent = { Text("Owned: ${relic.count}") })
+                                    }
+                                }
+                            }
                             "Screen" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("ON-DEVICE SCREEN SCAN", style = MaterialTheme.typography.titleMedium)
                                 Text("Android requests explicit screen-capture consent. OCR results feed the reward overlay and ScanBatch review. No game-chat injection.")
@@ -137,7 +187,26 @@ class MainActivity : ComponentActivity() {
                             )
                             "Profile" -> ProfileImportScreen(profileDao, Modifier.weight(1f))
                             "Market" -> WarframeMarketLinkScreen(profileDao, modifier = Modifier.weight(1f))
-                            else -> Text("Farm priorities are calculated from missing Prime set components and relic rewards as catalogue data is synced.")
+                            "Farm" -> FarmScreen(
+                                catalog = catalog,
+                                equipment = profileEquipment,
+                                ownedParts = owned,
+                                ownedRelics = relics,
+                                syncing = catalogSyncing,
+                                syncMessage = catalogMessage,
+                                onSync = {
+                                    scope.launch {
+                                        catalogSyncing = true
+                                        catalogMessage = "Syncing WFCD relic drop tables…"
+                                        val result = WarframePrimeCatalog.syncDropTables(this@MainActivity)
+                                        catalog = runCatching { WarframePrimeCatalog.load(this@MainActivity) }.getOrNull()
+                                        catalogMessage = result.fold({ "Updated $it relic entries." }, { it.message ?: "Sync failed; offline catalogue retained." })
+                                        catalogSyncing = false
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            else -> Text("Select a section.")
                         }
                         if (tab in setOf("Inventory", "Relics", "Farm")) {
                             Spacer(Modifier.height(6.dp))
