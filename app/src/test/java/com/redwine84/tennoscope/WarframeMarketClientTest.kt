@@ -51,6 +51,20 @@ class WarframeMarketClientTest {
         assertEquals("mobile", WarframeMarketClient.normalizePlatform("Android"))
     }
 
+
+    @Test fun whisperDraftRequiresRealOrderAndSanitizesItemText() {
+        val order = com.redwine84.tennoscope.data.MarketOrder(
+            orderId = "market-order-1", itemSlug = "ash_prime_set", itemName = "Ash Prime Set",
+            orderType = "sell", platinum = 12.0, quantity = 1, seller = "Tenno_Seller",
+            status = "ingame", platform = "pc"
+        )
+        assertEquals("/w Tenno_Seller Hi! I want to buy [Ash Prime Set] for 12.0 platinum.",
+            com.redwine84.tennoscope.data.buildVerifiedWhisper(order))
+        assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(syntheticId = true)))
+        assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(seller = "Bad/Name")))
+        assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(platinum = Double.NaN)))
+    }
+
     @Test fun rejectsMalformedNonJsonPayloads() {
         try {
             WarframeMarketClient().parseOrders("<html>rate limited</html>")
