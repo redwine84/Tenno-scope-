@@ -18,8 +18,18 @@ class WarframeMarketClientTest {
     }
 
     @Test fun skipsMalformedRowsAndUsesFallbackItemSlug() {
-        val orders = WarframeMarketClient().parseOrders("""{"data":[{},{"platinum":5,"user":{"ingame_name":"Trader"}}]}""", "forma_blueprint")
+        val orders = WarframeMarketClient().parseOrders("""{"data":[{},{"id":"ok-1","platinum":5,"user":{"ingame_name":"Trader"}}]}""", "forma_blueprint")
         assertEquals(1, orders.size)
+        assertEquals("ok-1", orders.single().orderId)
         assertEquals("forma_blueprint", orders.single().itemSlug)
+    }
+
+    @Test fun rejectsNullIdsAndUsernamesAndDeduplicatesOrderIdsIgnoringCase() {
+        val json = """{"data":[{"id":"null","platinum":5,"user":{"ingameName":"ValidSeller"}},{"id":"order-A","platinum":5,"user":{"ingameName":"null"}},{"id":"order-A","platinum":6,"user":{"ingameName":"FirstSeller"}},{"id":"ORDER-a","platinum":7,"user":{"ingameName":"SecondSeller"}},{"id":"order-B","platinum":8,"user":{"ingameName":"   "}}]}"""
+        val orders = WarframeMarketClient().parseOrders(json)
+        assertEquals(1, orders.size)
+        assertEquals("order-A", orders.single().orderId)
+        assertEquals("FirstSeller", orders.single().seller)
+        assertTrue(orders.all { it.orderId.isNotBlank() && it.seller.isNotBlank() })
     }
 }
