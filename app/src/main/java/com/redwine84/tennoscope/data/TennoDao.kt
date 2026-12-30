@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.redwine84.tennoscope.scan.ScanConfirmation
+import com.redwine84.tennoscope.scan.ScanBatchReview
 
 @Dao
 interface TennoDao {
@@ -27,8 +28,9 @@ interface TennoDao {
 
     @Transaction
     suspend fun confirmSelected(batch: String, selected: List<ScanConfirmation>) {
-        val validPending = pending(batch).map { it.id }.toSet()
-        val accepted = selected.filter { it.rowId in validPending && it.itemId.isNotBlank() && it.quantity > 0 }
+        val pendingRows = pending(batch)
+        val statuses = ScanBatchReview.commitStatuses(pendingRows, selected)
+        val accepted = selected.filter { statuses[it.rowId] == "CONFIRMED" }
         discardPending(batch)
         accepted.forEach { row ->
             applyReviewEdits(batch, row.rowId, row.itemName, row.quantity, row.refinement)
