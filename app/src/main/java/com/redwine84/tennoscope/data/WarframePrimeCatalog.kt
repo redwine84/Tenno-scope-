@@ -152,13 +152,51 @@ data class WarframePrimeCatalog(
                         chances["$relicKey|${normalize(name)}"] = reward.optDouble("chance", 0.0)
                     }
                 }
-                val updatedRelics = current.relics.map { relic ->
+                val activeRelicNames = linkedSetOf<String>()
+                fun collectActive(value: Any?) {
+                    when (value) {
+                        is JSONObject -> {
+                            val itemName = value.optString("itemName")
+                            val relicName = itemName.replace(Regex("(?i)\\s+Relic$"), "").trim()
+                            if (Regex("(?i)^(Lith|Meso|Neo|Axi|Requiem|Omnia)\\s+[A-Z]\\d+$").matches(relicName)) {
+                                activeRelicNames.add(normalize(relicName))
+                            }
+                            val keys = value.keys()
+                            while (keys.hasNext()) collectActive(value.opt(keys.next()))
+                        }
+                        is JSONArray -> for (index in 0 until value.length()) collectActive(value.opt(index))
+                    }
+                }
+                val rootKeys = root.keys()
+                while (rootKeys.hasNext()) {
+                    val key = rootKeys.next()
+                    if (key != "relics") collectActive(root.opt(key))
+                }
+                val updatedRelics = current.relics.distinctBy { normalize(it.name) }.map { relic ->
                     val key = normalize(relic.name)
-                    relic.copy(rewards = relic.rewards.map { reward ->
+                    val vaulted = if (activeRelicNames.isEmpty()) relic.vaulted else key !in activeRelicNames
+                    relic.copy(vaulted = vaulted, rewards = relic.rewards.map { reward ->
                         reward.copy(chance = chances["$key|${normalize(reward.itemName)}"] ?: reward.chance)
                     })
                 }
-                val updated = current.copy(relics = updatedRelics, sourceDate = "WFCD synced ${System.currentTimeMillis()}")
+                val updatedSets = current.sets.map { set ->
+                    val updatedParts = set.parts.map { part ->
+                        val sourceStates = updatedRelics.filter { relic -> relic.rewards.any { it.itemId.equals(part.id, true) } }.map { it.vaulted }
+                        val vaulted = when {
+                            sourceStates.any { !it } -> false
+                            sourceStates.isNotEmpty() -> true
+                            else -> part.vaulted
+                        }
+                        part.copy(vaulted = vaulted)
+                    }
+                    val setVaulted = when {
+                        updatedParts.isNotEmpty() && updatedParts.all { it.vaulted == true } -> true
+                        updatedParts.any { it.vaulted == false } -> false
+                        else -> null
+                    }
+                    set.copy(parts = updatedParts, vaulted = setVaulted)
+                }
+                val updated = current.copy(sets = updatedSets, relics = updatedRelics, sourceDate = "WFCD synced ${System.currentTimeMillis()}")
                 val file = File(context.filesDir, CACHE_FILE)
                 val temp = File(context.filesDir, "$CACHE_FILE.tmp")
                 temp.writeText(toJson(updated))
@@ -202,6 +240,7 @@ data class WarframePrimeCatalog(
                             r.optString("rarity"), r.optString("marketSlug").takeIf { it.isNotBlank() && !it.equals("null", true) })
                     })
             }.filter { it.id.isNotBlank() }
+                .distinctBy { normalize(it.name.replace(Regex("(?i)\\s+(intact|exceptional|flawless|radiant)$"), "")) }
             val itemSources = HashMap<String, MutableList<Boolean>>()
             val slugs = HashMap<String, String>()
             relicData.forEach { relic -> relic.rewards.forEach { reward ->
