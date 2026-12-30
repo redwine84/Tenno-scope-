@@ -118,6 +118,7 @@ data class WarframePrimeCatalog(
     companion object {
         private const val CACHE_FILE = "warframe_prime_catalog_cache.json"
         private const val DROP_TABLE_URL = "https://raw.githubusercontent.com/WFCD/warframe-drop-data/main/data/all.json"
+        private const val COMPONENTS_URL = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Components.json"
         private val client = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
 
         suspend fun load(context: Context): WarframePrimeCatalog = withContext(Dispatchers.IO) {
@@ -138,6 +139,20 @@ data class WarframePrimeCatalog(
                         ?: throw IOException("WFCD returned an empty drop-table response.")
                 }
                 val root = JSONObject(raw)
+                val componentsRequest = Request.Builder().url(COMPONENTS_URL)
+                    .header("User-Agent", "TennoScope-Android/0.1").get().build()
+                val componentsRaw = client.newCall(componentsRequest).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("WFCD component sync failed (HTTP ${response.code}).")
+                    response.body?.string()?.takeIf { it.isNotBlank() }
+                        ?: throw IOException("WFCD returned an empty component catalogue.")
+                }
+                val componentRows = JSONArray(componentsRaw)
+                val componentsById = HashMap<String, JSONObject>()
+                for (index in 0 until componentRows.length()) {
+                    val component = componentRows.optJSONObject(index) ?: continue
+                    val id = component.optString("uniqueName")
+                    if (id.isNotBlank()) componentsById[id] = component
+                }
                 val dropRelics = root.optJSONArray("relics") ?: throw IOException("WFCD response has no relic table.")
                 val chances = HashMap<String, Double>()
                 for (i in 0 until dropRelics.length()) {
@@ -181,13 +196,17 @@ data class WarframePrimeCatalog(
                 }
                 val updatedSets = current.sets.map { set ->
                     val updatedParts = set.parts.map { part ->
+                        val component = componentsById[part.id]
+                        val rawName = component?.optString("name")?.takeIf { it.isNotBlank() && !it.equals("null", true) }
+                        val displayName = rawName?.let { if (it.startsWith(set.name, true)) it else "${set.name} $it" } ?: part.name
+                        val ducats = if (component?.has("primeSellingPrice") == true) component.optInt("primeSellingPrice") else part.ducats
                         val sourceStates = updatedRelics.filter { relic -> relic.rewards.any { it.itemId.equals(part.id, true) } }.map { it.vaulted }
                         val vaulted = when {
                             sourceStates.any { !it } -> false
                             sourceStates.isNotEmpty() -> true
                             else -> part.vaulted
                         }
-                        part.copy(vaulted = vaulted)
+                        part.copy(name = displayName, ducats = ducats, vaulted = vaulted)
                     }
                     val setVaulted = when {
                         updatedParts.isNotEmpty() && updatedParts.all { it.vaulted == true } -> true
