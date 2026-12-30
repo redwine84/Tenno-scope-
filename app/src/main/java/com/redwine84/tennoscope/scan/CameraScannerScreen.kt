@@ -73,7 +73,7 @@ fun CameraScannerScreen(
 private fun CameraPreviewAnalyzer(
     context: Context,
     dictionary: List<String>,
-    onMatches: (List<Pair<String, Double>>) -> Unit,
+    onMatches: (List<Pair<String, Double>>, String) -> Unit,
     modifier: Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
