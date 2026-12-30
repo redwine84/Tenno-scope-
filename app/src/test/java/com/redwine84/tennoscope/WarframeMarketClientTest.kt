@@ -1,6 +1,11 @@
 package com.redwine84.tennoscope
 
 import com.redwine84.tennoscope.data.WarframeMarketClient
+import com.redwine84.tennoscope.data.MarketResponseCacheStore
+import com.redwine84.tennoscope.data.CachedMarketResponse
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -51,6 +56,35 @@ class WarframeMarketClientTest {
         assertEquals("mobile", WarframeMarketClient.normalizePlatform("Android"))
     }
 
+
+
+    @Test fun persistentTtlCacheServesFreshResponseWithoutNetwork() = runTest {
+        val json = """{"data":[{"id":"cached-1","type":"sell","platinum":10,"item":{"slug":"ash_prime_set","i18n":{"en":"Ash Prime Set"}},"user":{"ingameName":"CacheSeller"}}]}"""
+        var networkCalls = 0
+        val store = object : MarketResponseCacheStore {
+            override suspend fun get(key: String) = CachedMarketResponse(json, 100_000L)
+            override suspend fun put(key: String, responseJson: String, updatedAt: Long) = Unit
+            override suspend fun remove(key: String) = Unit
+        }
+        val http = OkHttpClient.Builder().addInterceptor { networkCalls++; throw IOException("offline") }.build()
+        val client = WarframeMarketClient(client = http, clock = { 100_000L }, persistentCache = store)
+        val result = client.getItemOrders("ash_prime_set", "pc")
+        assertEquals("cached-1", result.single().orderId)
+        assertEquals(0, networkCalls)
+    }
+
+    @Test fun stalePersistentCacheIsUsedWhenMarketNetworkFails() = runTest {
+        val json = """{"data":[{"id":"cached-stale","type":"sell","platinum":11,"item":{"slug":"ash_prime_set","i18n":{"en":"Ash Prime Set"}},"user":{"ingameName":"StaleSeller"}}]}"""
+        val store = object : MarketResponseCacheStore {
+            override suspend fun get(key: String) = CachedMarketResponse(json, 1L)
+            override suspend fun put(key: String, responseJson: String, updatedAt: Long) = Unit
+            override suspend fun remove(key: String) = Unit
+        }
+        val http = OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build()
+        val client = WarframeMarketClient(client = http, clock = { 100_000L }, persistentCache = store)
+        val result = client.getItemOrders("ash_prime_set", "pc")
+        assertEquals("cached-stale", result.single().orderId)
+    }
 
     @Test fun whisperDraftRequiresRealOrderAndSanitizesItemText() {
         val order = com.redwine84.tennoscope.data.MarketOrder(
