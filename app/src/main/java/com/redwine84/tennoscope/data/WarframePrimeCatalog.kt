@@ -87,6 +87,23 @@ data class WarframePrimeCatalog(
             else listOf(part.name, "${part.name} Blueprint")
         } }.distinct()
 
+    fun roomSets(): List<PrimeSetEntity> = sets.map { set ->
+        PrimeSetEntity(set.id, set.name, org.json.JSONArray(set.parts.map { it.id }).toString(), 0.0)
+    }
+
+    fun roomParts(): List<PrimeCatalogPartEntity> = sets.flatMap { set ->
+        set.parts.map { part ->
+            PrimeCatalogPartEntity(set.id, set.name, part.id, part.ducats, part.vaulted, part.marketSlug)
+        }
+    }
+
+    fun roomRewards(): List<PrimeCatalogRelicRewardEntity> = relics.flatMap { relic ->
+        relic.rewards.filter { it.itemId.isNotBlank() }.map { reward ->
+            PrimeCatalogRelicRewardEntity(relic.id, relic.name, relic.era, relic.vaulted,
+                reward.itemId, reward.itemName, reward.chance, reward.rarity, reward.marketSlug)
+        }
+    }
+
     fun findPart(idOrName: String): CatalogPrimePart? {
         val key = normalize(idOrName)
         return sets.asSequence().flatMap { it.parts.asSequence() }
