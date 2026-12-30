@@ -26,6 +26,8 @@ interface ProfileImportDao {
 
     @Query("SELECT * FROM owned_equipment WHERE profileHash = :profileHash ORDER BY displayName")
     fun equipment(profileHash: String): Flow<List<OwnedEquipmentEntity>>
+    @Query("SELECT * FROM owned_equipment WHERE profileHash = (SELECT profileHash FROM imported_profile_summaries ORDER BY importedAt DESC LIMIT 1)")
+    suspend fun latestEquipment(): List<OwnedEquipmentEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveMarketSettings(settings: MarketLinkSettingsEntity)
