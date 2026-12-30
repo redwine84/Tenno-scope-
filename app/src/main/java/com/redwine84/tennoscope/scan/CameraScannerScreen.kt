@@ -38,7 +38,6 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.redwine84.tennoscope.domain.ItemMatcher
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 
 @Composable
 fun CameraScannerScreen(
@@ -81,7 +80,6 @@ private fun CameraPreviewAnalyzer(
     val executor = remember { Executors.newSingleThreadExecutor() }
     val recognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     var camera by remember { mutableStateOf<Camera?>(null) }
-    var lastHash by remember { mutableIntStateOf(0) }
     var lastScanAt by remember { mutableLongStateOf(0L) }
     var exposure by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
@@ -112,8 +110,6 @@ private fun CameraPreviewAnalyzer(
                             for (i in 0 until limit step 16) hash = 31 * hash + buffer.get(buffer.position() + i)
                             hash
                         } ?: 0
-                        if (abs(frameHash - lastHash) < 2) { proxy.close(); return@setAnalyzer }
-                        lastHash = frameHash
                         val input = InputImage.fromMediaImage(image, proxy.imageInfo.rotationDegrees)
                         recognizer.process(input)
                             .addOnSuccessListener { result ->
