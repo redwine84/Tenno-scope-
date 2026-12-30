@@ -21,6 +21,7 @@ interface TennoDao {
     @Query("SELECT * FROM autoscan_history WHERE batchId = :batch AND status = 'PENDING' ORDER BY id") suspend fun pending(batch: String): List<AutoScanEntity>
     @Query("UPDATE autoscan_history SET status = 'DISCARDED' WHERE batchId = :batch AND status = 'PENDING'") suspend fun discardPending(batch: String)
     @Query("UPDATE autoscan_history SET status = 'CONFIRMED' WHERE batchId = :batch AND id IN (:ids)") suspend fun markConfirmed(batch: String, ids: List<Long>)
+    @Query("UPDATE autoscan_history SET itemName = :itemName, quantity = :quantity, refinement = :refinement WHERE id = :rowId AND batchId = :batch") suspend fun applyReviewEdits(batch: String, rowId: Long, itemName: String, quantity: Int, refinement: String)
     @Query("SELECT * FROM autoscan_history ORDER BY createdAt DESC LIMIT 100") fun history(): kotlinx.coroutines.flow.Flow<List<AutoScanEntity>>
 
     @Transaction
@@ -29,6 +30,7 @@ interface TennoDao {
         val accepted = selected.filter { it.rowId in validPending && it.itemId.isNotBlank() && it.quantity > 0 }
         discardPending(batch)
         accepted.forEach { row ->
+            applyReviewEdits(batch, row.rowId, row.itemName, row.quantity, row.refinement)
             val old = ownedById(row.itemId)
             putOwned(OwnedPartEntity(row.itemId, row.itemName, old?.ducats ?: 0, (old?.ownedCount ?: 0) + row.quantity))
         }
