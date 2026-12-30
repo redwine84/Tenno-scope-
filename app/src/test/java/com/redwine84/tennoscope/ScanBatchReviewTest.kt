@@ -16,6 +16,13 @@ class ScanBatchReviewTest {
         assertTrue(rows[1].duplicateMatch)
     }
 
+    @Test fun persistedDuplicateFrameFlagIsVisibleAndUnselected() {
+        val row = AutoScanEntity(id = 3, batchId = "b", itemName = "Volt Prime", confidence = .92f, quantity = 1, status = "PENDING", frameHash = "abc", duplicateFrame = true)
+        val reviewed = ScanBatchReview.rows(listOf(row)).single()
+        assertTrue(reviewed.duplicateFrame)
+        assertFalse(reviewed.selected)
+    }
+
     @Test fun confirmationsIncludeOnlyCheckedValidRowsAndCarryEdits() {
         val source = AutoScanEntity(id = 8, batchId = "b", itemName = "Ash Prime Systems", confidence = .95f, quantity = 1, status = "PENDING")
         val rows = listOf(
