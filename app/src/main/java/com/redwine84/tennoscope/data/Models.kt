@@ -1,6 +1,7 @@
 package com.redwine84.tennoscope.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "owned_parts", primaryKeys = ["itemId"])
@@ -30,4 +31,57 @@ data class MarketResponseCacheEntity(
     val cacheKey: String,
     val responseJson: String,
     val updatedAt: Long
+)
+
+@Entity(
+    tableName = "prime_catalog_parts",
+    primaryKeys = ["setId", "itemId"],
+    indices = [Index(value = ["itemId"])]
+)
+data class PrimeCatalogPartEntity(
+    val setId: String,
+    val name: String,
+    val itemId: String,
+    val ducats: Int,
+    val vaulted: Boolean?,
+    val marketSlug: String?
+)
+
+@Entity(
+    tableName = "prime_catalog_relic_rewards",
+    primaryKeys = ["relicId", "itemId"],
+    indices = [Index(value = ["itemId"]), Index(value = ["relicName"])]
+)
+data class PrimeCatalogRelicRewardEntity(
+    val relicId: String,
+    val relicName: String,
+    val era: String,
+    val relicVaulted: Boolean,
+    val itemId: String,
+    val itemName: String,
+    val chance: Double,
+    val rarity: String,
+    val marketSlug: String?
+)
+
+data class MissingPrimePartRow(
+    val setId: String,
+    val setName: String,
+    val itemId: String,
+    val itemName: String,
+    val ducats: Int,
+    val vaulted: Boolean?
+)
+
+data class OwnedRelicFarmMatch(
+    val setId: String,
+    val setName: String,
+    val itemId: String,
+    val itemName: String,
+    val relicName: String,
+    val refinement: String,
+    val relicCount: Int,
+    val chance: Double,
+    val rarity: String,
+    val vaulted: Boolean?
 )
