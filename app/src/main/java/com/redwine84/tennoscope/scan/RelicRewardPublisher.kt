@@ -13,7 +13,7 @@ object RelicRewardPublisher {
         val profileRows = TennoDatabase.get(context).profileImportDao().latestEquipment()
         val manualOwned = ownedRows.flatMap { row -> listOf(normalize(row.name) to row.ownedCount, normalize(row.itemId) to row.ownedCount) }.toMap()
         val profileOwned = profileRows.flatMap { row -> listOf(normalize(row.uniqueName) to row.count, normalize(row.displayName) to row.count) }.toMap()
-        val prices = dao.prices().associateBy { normalize(it.itemName) }
+        val prices = dao.prices().flatMap { row -> listOf(normalize(row.itemName) to row, normalize(row.itemId) to row) }.toMap()
         val candidates = matches.map { (name, _) ->
             val key = normalize(name)
             val part = catalog?.findPart(name)
