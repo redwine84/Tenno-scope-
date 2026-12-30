@@ -95,6 +95,7 @@ class WarframeMarketClientTest {
         assertEquals("/w Tenno_Seller Hi! I want to buy [Ash Prime Set] for 12.0 platinum.",
             com.redwine84.tennoscope.data.buildVerifiedWhisper(order))
         assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(syntheticId = true)))
+        assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(status = "offline")))
         assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(seller = "Bad/Name")))
         assertNull(com.redwine84.tennoscope.data.buildVerifiedWhisper(order.copy(platinum = Double.NaN)))
     }
