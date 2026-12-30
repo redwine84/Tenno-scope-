@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "owned_parts", primaryKeys = ["itemId"])
 data class OwnedPartEntity(val itemId: String, val name: String, val ducats: Int, val ownedCount: Int = 0)
-@Entity(tableName = "relics", primaryKeys = ["code", "refinement"])
+@Entity(tableName = "relics", primaryKeys = ["era", "code", "refinement"])
 data class RelicEntity(val code: String, val era: String, val refinement: String, val count: Int)
 @Entity(tableName = "prime_sets")
 data class PrimeSetEntity(@PrimaryKey val setId: String, val name: String, val partsJson: String, val setPricePlat: Double)
