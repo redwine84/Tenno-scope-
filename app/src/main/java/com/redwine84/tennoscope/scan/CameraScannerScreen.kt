@@ -80,7 +80,7 @@ fun CameraScannerScreen(
             CameraPreviewAnalyzer(
                 context = context, dictionary = dictionary, onMatches = onMatches,
                 roiWidth = roiWidth, roiHeight = roiHeight, focusLocked = focusLocked,
-                onFocusLockedChange = { focusLocked = it }, modifier = Modifier.fillMaxWidth().weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f)
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Focus lock", style = MaterialTheme.typography.labelLarge)
@@ -104,13 +104,13 @@ private fun CameraPreviewAnalyzer(
     roiWidth: Float,
     roiHeight: Float,
     focusLocked: Boolean,
-    onFocusLockedChange: (Boolean) -> Unit,
     modifier: Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     val recognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     var camera by remember { mutableStateOf<Camera?>(null) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val lastScanAt = remember { AtomicLong(0L) }
     val latestDictionary by rememberUpdatedState(dictionary)
     val latestOnMatches by rememberUpdatedState(onMatches)
@@ -118,7 +118,14 @@ private fun CameraPreviewAnalyzer(
     val latestRoiHeight by rememberUpdatedState(roiHeight)
     val latestFocusLocked by rememberUpdatedState(focusLocked)
     DisposableEffect(Unit) {
-        onDispose { executor.shutdown(); recognizer.close() }
+        onDispose {
+            cameraProvider?.unbindAll()
+            executor.shutdown()
+            recognizer.close()
+        }
+    }
+    LaunchedEffect(focusLocked, camera) {
+        if (!focusLocked) camera?.cameraControl?.cancelFocusAndMetering()
     }
     Box(modifier.heightIn(min = 280.dp).background(Color.Black, RoundedCornerShape(18.dp))) {
         AndroidView(
@@ -128,6 +135,7 @@ private fun CameraPreviewAnalyzer(
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
                     val provider = providerFuture.get()
+                    cameraProvider = provider
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
