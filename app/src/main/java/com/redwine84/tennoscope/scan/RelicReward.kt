@@ -16,7 +16,17 @@ object RelicRewardRanker {
         candidates.filter { it.itemName.isNotBlank() }.forEach { c ->
             val key = c.itemName.trim().lowercase(Locale.ROOT)
             val old = unique[key]
-            if (old == null || score(c) > score(old)) unique[key] = c
+            if (old == null) unique[key] = c
+            else {
+                val preferred = if (score(c) > score(old)) c else old
+                unique[key] = preferred.copy(
+                    ownedCount = maxOf(old.ownedCount, c.ownedCount),
+                    ducatValue = maxOf(old.ducatValue, c.ducatValue),
+                    marketPlatinum = listOfNotNull(old.marketPlatinum, c.marketPlatinum).maxOrNull(),
+                    vaulted = old.vaulted || c.vaulted,
+                    missingSet = old.missingSet || c.missingSet
+                )
+            }
         }
         val best = unique.values.maxOfOrNull(::score)
         return unique.values.sortedWith(compareByDescending<RewardCandidate> { score(it) }.thenBy { it.itemName.lowercase(Locale.ROOT) })
