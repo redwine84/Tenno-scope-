@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -61,6 +62,16 @@ fun CameraScannerScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         granted = allowed
         denied = !allowed
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("CAMERA SCAN", style = MaterialTheme.typography.titleLarge)
@@ -127,9 +138,12 @@ private fun CameraPreviewAnalyzer(
     val latestRoiCenterX by rememberUpdatedState(roiCenterX)
     val latestRoiCenterY by rememberUpdatedState(roiCenterY)
     val latestFocusLocked by rememberUpdatedState(focusLocked)
+    val latestCameraProvider by rememberUpdatedState(cameraProvider)
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var cameraStarting by remember { mutableStateOf(true) }
     DisposableEffect(Unit) {
         onDispose {
-            cameraProvider?.unbindAll()
+            latestCameraProvider?.unbindAll()
             executor.shutdown()
             recognizer.close()
         }
@@ -144,13 +158,14 @@ private fun CameraPreviewAnalyzer(
                 val view = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
-                    val provider = providerFuture.get()
-                    cameraProvider = provider
-                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                    analysis.setAnalyzer(executor) { proxy ->
+                    try {
+                        val provider = providerFuture.get()
+                        cameraProvider = provider
+                        val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+                        val analysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .build()
+                        analysis.setAnalyzer(executor) { proxy ->
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastScanAt.get() < 900L) { proxy.close(); return@setAnalyzer }
                         lastScanAt.set(now)
@@ -184,10 +199,19 @@ private fun CameraPreviewAnalyzer(
                             }
                             .addOnCompleteListener { proxy.close() }
                     }
-                    try {
-                        provider.unbindAll()
-                        camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                    } catch (_: Exception) { }
+                        try {
+                            provider.unbindAll()
+                            camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                            cameraError = null
+                            cameraStarting = false
+                        } catch (error: Exception) {
+                            cameraStarting = false
+                            cameraError = "Camera could not start: " + (error.localizedMessage ?: error.javaClass.simpleName)
+                        }
+                    } catch (error: Exception) {
+                        cameraStarting = false
+                        cameraError = "Camera setup failed: " + (error.localizedMessage ?: error.javaClass.simpleName)
+                    }
                 }, ContextCompat.getMainExecutor(ctx))
                 view
             }
@@ -212,6 +236,16 @@ private fun CameraPreviewAnalyzer(
             drawRect(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, top + h), androidx.compose.ui.geometry.Size(size.width, size.height - top - h))
         }
         Text("REWARD TEXT AREA • TAP TO FOCUS", Modifier.align(Alignment.TopCenter).padding(10.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        if (cameraStarting && camera == null) {
+            Surface(Modifier.align(Alignment.Center), color = Color(0xDD20242A), shape = RoundedCornerShape(12.dp)) {
+                Text("Starting camera…", Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = Color.White)
+            }
+        }
+        cameraError?.let { message ->
+            Surface(Modifier.align(Alignment.Center).padding(12.dp), color = Color(0xEE20242A), shape = RoundedCornerShape(12.dp)) {
+                Text(message, Modifier.padding(14.dp), color = Color.White)
+            }
+        }
     }
 }
 
