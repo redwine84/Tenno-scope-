@@ -89,7 +89,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
             val scale = remember { mutableFloatStateOf(prefs.getFloat("scale", 1f).coerceIn(.75f, 1.5f)) }
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Column(
-                    Modifier.width(300.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = .94f), RoundedCornerShape(14.dp))
+                    Modifier.width(300.dp * scale.floatValue).background(MaterialTheme.colorScheme.surface.copy(alpha = .94f), RoundedCornerShape(14.dp))
                         .pointerInput(locked) {
                             if (!locked) detectDragGestures { change, drag ->
                                 change.consume()
@@ -99,7 +99,7 @@ class RelicOverlayService : Service(), LifecycleOwner {
                                     prefs.edit().putInt("x", p.x).putInt("y", p.y).apply()
                                 }
                             }
-                        }.padding(10.dp)
+                        }.padding(10.dp * scale.floatValue)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("RELIC REWARDS", style = MaterialTheme.typography.labelLarge)
@@ -121,14 +121,15 @@ class RelicOverlayService : Service(), LifecycleOwner {
                         Slider(value = scale.floatValue, onValueChange = {
                             scale.floatValue = it
                             prefs.edit().putFloat("scale", it).apply()
-                            view.scaleX = it; view.scaleY = it
+                            params?.let { windowParams ->
+                                windowParams.width = (320 * density * it).toInt()
+                                runCatching { windowManager?.updateViewLayout(view, windowParams) }
+                            }
                         }, valueRange = .75f..1.5f)
                     }
                 }
             }
         }
-        view.scaleX = prefs.getFloat("scale", 1f)
-        view.scaleY = view.scaleX
         windowManager?.addView(view, params)
     }
 
