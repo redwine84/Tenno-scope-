@@ -41,6 +41,8 @@ import com.redwine84.tennoscope.ui.WarframeMarketLinkScreen
 import com.redwine84.tennoscope.ui.FarmScreen
 import com.redwine84.tennoscope.domain.ValueEngine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
@@ -77,6 +79,9 @@ class MainActivity : ComponentActivity() {
                 var catalogMessage by remember { mutableStateOf<String?>(null) }
                 var profileEquipment by remember { mutableStateOf<List<OwnedEquipmentEntity>>(emptyList()) }
                 val scope = rememberCoroutineScope()
+                val scanDictionary = remember(catalog, owned) {
+                    (catalog?.scanNames.orEmpty() + owned.map { it.name } + RewardScanDictionary.items).distinct()
+                }
                 val scanBatch = remember { ScanBatch(dao) }
                 val owned by dao.ownedParts().collectAsState(initial = emptyList())
                 val relics by dao.relics().collectAsState(initial = emptyList())
@@ -97,7 +102,10 @@ class MainActivity : ComponentActivity() {
                         val prefs = getSharedPreferences("tenno_catalog", MODE_PRIVATE)
                         if (prefs.getString("source", null) != loaded.sourceDate || dao.catalogPartCount() == 0) {
                             runCatching {
-                                dao.replacePrimeCatalog(loaded.roomSets(), loaded.roomParts(), loaded.roomRewards())
+                                val rows = withContext(Dispatchers.Default) {
+                                    Triple(loaded.roomSets(), loaded.roomParts(), loaded.roomRewards())
+                                }
+                                dao.replacePrimeCatalog(rows.first, rows.second, rows.third)
                                 prefs.edit().putString("source", loaded.sourceDate).apply()
                             }.onFailure { catalogMessage = "Local catalog database update failed: ${it.message}" }
                         }
@@ -249,7 +257,7 @@ class MainActivity : ComponentActivity() {
                                 Text(if (overlayLocked) "Locked: touches pass through the overlay." else "Unlocked: drag to reposition and adjust size.", style = MaterialTheme.typography.bodySmall)
                             }
                             "Camera" -> CameraScannerScreen(
-                                dictionary = (catalog?.scanNames.orEmpty() + owned.map { it.name } + RewardScanDictionary.items).distinct(),
+                                dictionary = scanDictionary,
                                 onMatches = { matches, frameHash -> scope.launch {
                                     val batch = scanBatch.stage(matches, frameHash = frameHash)
                                     if (batch.isNotBlank()) {
